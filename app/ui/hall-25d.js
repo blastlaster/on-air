@@ -48,6 +48,12 @@
     const ndc = (M, p) => { const w = M[3] * p[0] + M[7] * p[1] + M[11] * p[2] + M[15]; return w <= 0 ? null : [(M[0] * p[0] + M[4] * p[1] + M[8] * p[2] + M[12]) / w, (M[1] * p[0] + M[5] * p[1] + M[9] * p[2] + M[13]) / w, w]; };
     // The room's own shot: straight on, a little above, as close as it can be with all of it in the window.
     const ROOM_PTS = [[-4, -SLAB, Z1], [244, -SLAB, Z1], [-4, WALL, Z0 - 4], [244, WALL, Z0 - 4], [0, FH, Z1], [240, FH, Z1], [BALL[0], BALL[1] + 6, BALL[2]]];
+    const ROOM_BASE = { yaw: 0, pitch: 0.5, dist: 300, fov: 40, at: [120, 14, 104] };
+    /** The whole room's shot for a window this shape (width ÷ height): it pulls back as the window narrows. */
+    const roomFit = (aspect) => fitShot(ROOM_BASE, ROOM_PTS, aspect, 0.96);
+    /** Far out (the station ID, or easing to and from it): measured against the room's own shot, not a fixed
+       distance — a square or tall window's ordinary room shot is already further back than 380. */
+    const isFar = (camDist, roomDist, cueKind) => cueKind === 'outside' || camDist > (roomDist || 300) * 1.3;
     function fitShot(base, pts, aspect, margin) {
         const c = { ...base, at: [...base.at] };
         for (let it = 0; it < 4; it++) {
@@ -253,7 +259,7 @@
         }
         function camAim(dt, t) {
             const aspect = W / H;
-            if (!roomShot || Math.abs(aspect - roomAspect) > 0.001) { roomShot = fitShot({ yaw: 0, pitch: 0.5, dist: 300, fov: 40, at: [120, 14, 104] }, ROOM_PTS, aspect, 0.96); roomAspect = aspect; }
+            if (!roomShot || Math.abs(aspect - roomAspect) > 0.001) { roomShot = roomFit(aspect); roomAspect = aspect; }
             clock = t;
             if (cue && cue.at == null) cue.at = t;
             if (cue && t - cue.at > CUES[cue.kind].len) cue = null;
@@ -506,7 +512,7 @@
             /** Device pixels per room pixel in the middle of the floor (for text sizes, bubbles). */
             get unit() { return unit; },
             /** The camera's far out (the station ID): names and bubbles would be specks. */
-            get far() { return cam.dist > 380; },
+            get far() { return isFar(cam.dist, roomShot && roomShot.dist, cue && cue.kind); },
             /**
              * Where to draw what 2D draws at room (x, y) for someone standing at room y `foot`: a point `foot - y`
              * above their feet (heads, bubbles); below the feet (names) it's just in front of them on the floor.
@@ -542,5 +548,5 @@
             destroy() { const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); el.remove(); }
         };
     }
-    window.HallView25 = { create };
+    window.HallView25 = { create, roomFit, isFar };
 })();
