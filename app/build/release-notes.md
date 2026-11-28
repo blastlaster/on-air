@@ -1,4 +1,3 @@
-## What's new in 0.5.72
+## What's new in 0.5.73
 
-- **FunpostTV keeps playing through events:** when the video steps aside in blug.dj/jej (Burgertime, the go-live intro, the full-screen games), only the picture hides. The video, its sound and the request queue carry on, and the picture comes back after.
-- **Video requests tidy up:** after a request goes through, or when you empty the search box, the old search results clear, both in blug.dj/jej's 📥 panel and in the Request window's 📺 Video tab. What you're typing no longer resets when the queue changes.
+- **Chat bubbles in 2.5D on any window shape:** in blug.dj/jej's 2.5D room, names and chat bubbles disappeared when the room's window was about square or taller than wide. They now show at any window shape and hide only during the station ID shot from outside.
