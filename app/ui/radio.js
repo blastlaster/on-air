@@ -153,11 +153,12 @@
         if (one) return one.update(s, list);
         const label = (el) => (el.id === 'tv' && s.tv && s.tv.live && s.tv.replay ? 'Replay' : '') || (el.id === 'board' && s.extras && s.extras.board && s.extras.board.title) || el.label;
         const give = UI.donate.list(s.extras);
-        const key = list.map(el => el.id + ':' + label(el)).join(',') + '|' + give.map(g => g.url).join(',');
+        const ev = s.events || [], evAt = ev.length ? (list.some(el => el.id === 'links') ? 'links' : 'settings') : '';
+        const key = list.map(el => el.id + ':' + label(el)).join(',') + '|' + give.map(g => g.url).join(',') + '|' + ev.length;
         if (key !== lastButtons) {
             lastButtons = key;
             UI.donate.close();
-            $('.side').innerHTML = list.map(el => '<button type="button" data-el="' + el.id + '" title="' + esc(el.about) + '"><span class="e">' + el.icon + '</span><span class="l">' + esc(label(el)) + '</span></button>' +
+            $('.side').innerHTML = list.map(el => (el.id === evAt ? UI.events.button() : '') + '<button type="button" data-el="' + el.id + '" title="' + esc(el.about) + '"><span class="e">' + el.icon + '</span><span class="l">' + esc(label(el)) + '</span></button>' +
                 (el.id === 'links' && give.length ? UI.donate.button() : '')).join('');
         }
         if (key !== lastFit) { lastFit = key; requestAnimationFrame(() => window.dispatchEvent(new Event('resize'))); }      // re-measure for the new set
@@ -172,6 +173,7 @@
     }
     if (!one) $('.side').onclick = (e) => {
         if (e.target.closest('[data-dn]')) return UI.donate.toggle(e.target.closest('[data-dn]'), UI.donate.list(s.extras));
+        if (e.target.closest('[data-ev]')) return UI.events.toggle(e.target.closest('[data-ev]'), s.events || [], !!(s.extras && s.extras.board && s.extras.board.url));
         const b = e.target.closest('button[data-el]'); if (b) toggle(b.dataset.el);
     };
 

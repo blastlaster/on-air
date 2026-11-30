@@ -316,6 +316,9 @@
             pins: pinList,
             tv: station.tv && station.tv.live && station.tv.videoId ? { live: true, replay: !!station.tv.replay, videoId: station.tv.videoId, title: station.tv.title || '' } : { live: false },
             extras,
+            // 📰 Current Events: links the hosts keep in the studio (only web links, as the engine sends them).
+            events: (Array.isArray(station.events) ? station.events : []).filter(x => x && /^https?:\/\//i.test(x.url)).slice(0, 20)
+                .map(x => ({ title: String(x.title || '').slice(0, 100) || (() => { try { return new URL(x.url).hostname; } catch { return x.url; } })(), url: x.url, note: String(x.note || '').slice(0, 160) })),
             playing: player.playing, volume: player.volume,
             album: album.info()
         };

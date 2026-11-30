@@ -296,12 +296,13 @@
             const els = TABS.filter(id => have.has(id)).map(id => ELEMENTS.find(e => e.id === id) || { id });
             const label = (el) => NAME[el.id] || (el.id === 'tv' && s.tv && s.tv.live && s.tv.replay ? 'Replay' : '') || (el.id === 'board' && s.extras && s.extras.board && s.extras.board.title) || el.label;
             const give = UI.donate.list(s.extras);
-            const key = els.map(el => el.id + ':' + label(el)).join(',') + '|' + give.map(g => g.url).join(',');
+            const ev = s.events || [], evAt = ev.length ? (els.some(el => el.id === 'links') ? 'links' : 'settings') : '';
+            const key = els.map(el => el.id + ':' + label(el)).join(',') + '|' + give.map(g => g.url).join(',') + '|' + ev.length;
             const nav = $('.one-tabs');
             if (key !== lastTabs) {
                 lastTabs = key;
                 UI.donate.close();
-                nav.innerHTML = els.map(el => '<button type="button" data-el="' + el.id + '" title="' + esc(el.about || label(el)) + '"><span class="e">' + (ICON[el.id] || el.icon) + '</span><span class="l">' + esc(label(el)) + '</span>' +
+                nav.innerHTML = els.map(el => (el.id === evAt ? UI.events.button() : '') + '<button type="button" data-el=""' + el.id + '" title="' + esc(el.about || label(el)) + '"><span class="e">' + (ICON[el.id] || el.icon) + '</span><span class="l">' + esc(label(el)) + '</span>' +
                     (el.nsfw ? '<span class="nsfw-tag">NSFW</span>' : '') + '</button>' + (el.id === 'links' && give.length ? UI.donate.button() : '')).join('');
             }
             for (const b of nav.children) {
@@ -320,6 +321,8 @@
         function onClick(e) {
             const d = e.target.closest('[data-dn]');
             if (d) return UI.donate.toggle(d, UI.donate.list(s.extras));
+            const v = e.target.closest('[data-ev]');
+            if (v) return UI.events.toggle(v, s.events || [], !!(s.extras && s.extras.board && s.extras.board.url));
             const b = e.target.closest('button[data-el]');
             if (b) toggle(b.dataset.el);
         }

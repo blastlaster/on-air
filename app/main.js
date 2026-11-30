@@ -1521,7 +1521,7 @@ handle('board-clip', (e, anyLink) => {
 });
 
 on('board-goto', (e, url) => {
-    if (who(e) !== 'interface') return;
+    if (who(e) !== 'interface' && who(e) !== 'radio') return;      // the Interface's threads; 📰 Events' [s4s] links
     url = String(url || '');
     if (!/^https:\/\/boards\.4chan(nel)?\.org\//.test(url)) return;
     if (boardView && !boardView.webContents.isDestroyed()) {

@@ -56,6 +56,7 @@ The media keys on your keyboard play and pause.
 | 📋 **Board** | The station's board as a real browser view, behind an 18+ warning. |
 | 📺 **TV** | The station's video stream while it's on (the button pulses: red live, blue for a replay); its channel in your browser otherwise. A replay or upload opens where you left off. |
 | 💫 **Links** | The station's friends. Its PayPal, Patreon or Ko-fi links sit behind the pink **💖 Donate** button just right of Links. |
+| 📰 **Events** | Current Events, just left of Links while the hosts have any: links to projects and threads they're following, with a note under each. 📋 [s4s] threads open on the board (after its 18+ warning; in your browser if the station has no board); ↗ other links open in your browser. |
 | ⚙️ **Settings** | Everything below. |
 | 🕺 **blug.dj/jej** | The station's pixel room (🕺 in the Chat window's top bar, or its own tab in One window). [Below](#blugdjjej). |
 | 🟩 **Interface** | *Hidden.* [How to find it](interface.md). |

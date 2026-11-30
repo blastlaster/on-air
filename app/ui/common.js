@@ -256,6 +256,19 @@
             m = document.createElement('div');
             m.className = 'dn-menu'; m.__for = btn;
             m.innerHTML = '<p>thank u fren (｡♥‿♥｡)</p>' + list.map(g => '<button type="button" class="dn-go dn-' + g.kind + '" data-give="' + esc(g.url) + '" title="' + esc(g.url) + '">' + esc(g.label) + '</button>').join('') + '<p class="dn-foot">keeps the radio on air ✨</p>';
+            place(m, btn);
+            m.onclick = (e) => { const b = e.target.closest('[data-give]'); if (b) { app.openExternal(b.dataset.give); donate.close(); } };
+        },
+        close: () => closeMenu()
+    };
+    /** A bubble menu (.dn-menu) under its button: one at a time (Donate or Events). */
+    function closeMenu() {
+        const m = document.querySelector('body > .dn-menu');
+        if (!m) return;
+        if (m.__for) m.__for.setAttribute('aria-expanded', 'false');
+        m.remove();
+    }
+    function place(m, btn) {
             document.body.appendChild(m);
             btn.setAttribute('aria-expanded', 'true');
             // Under the button with its tail pointing up at it; above it when there's room only there;
@@ -276,21 +289,43 @@
                 m.style.top = top + 'px';
                 m.style.setProperty('--tail', Math.max(14, Math.min(h - 14, r.top + r.height / 2 - top)) + 'px');
             }
-            m.onclick = (e) => { const b = e.target.closest('[data-give]'); if (b) { app.openExternal(b.dataset.give); donate.close(); } };
+    }
+
+    /* 📰 Current Events, as on the site: links to projects and threads the hosts keep in the studio
+       (station.events), behind a tab just left of Links. [s4s] threads open on the board. */
+    const S4S = /^https?:\/\/(boards\.)?(4chan|4channel)\.org\/s4s\//i;
+    const events = {
+        button: () => '<button type="button" class="ev-tab" data-ev title="Projects and threads the hosts are following" aria-expanded="false"><span class="e">📰</span><span class="l">Events</span></button>',
+        /** `hasBoard`: the station has an [s4s] board for the app to open threads on. */
+        toggle(btn, list, hasBoard) {
+            let m = document.querySelector('body > .dn-menu');
+            if (m && m.__for === btn) return closeMenu();
+            closeMenu();
+            m = document.createElement('div');
+            m.className = 'dn-menu ev-menu'; m.__for = btn;
+            m.innerHTML = '<h3>📰 Current Events</h3><div class="ev-list">' + list.map((x, i) => '<button type="button" class="ev-go" data-i="' + i + '" title="' + esc(x.url) + '">' +
+                '<span class="ev-ic">' + (S4S.test(x.url) ? '📋' : '↗') + '</span><span><b>' + esc(x.title) + '</b>' + (x.note ? '<small>' + esc(x.note) + '</small>' : '') + '</span></button>').join('') +
+                '</div><p class="dn-foot">📋 opens on the [s4s] board · ↗ opens in your browser</p>';
+            place(m, btn);
+            m.onclick = (e) => { const b = e.target.closest('.ev-go'); if (b) { closeMenu(); events.open(list[+b.dataset.i].url, hasBoard); } };
         },
-        close() {
-            const m = document.querySelector('body > .dn-menu');
-            if (!m) return;
-            if (m.__for) m.__for.setAttribute('aria-expanded', 'false');
-            m.remove();
-        }
+        open(url, hasBoard) {
+            if (!S4S.test(url)) return app.openExternal(url);
+            const u = url.replace(/^https?:\/\/(boards\.)?(4chan|4channel)\.org\//i, 'https://boards.4chan.org/');
+            if (hasBoard) return app.boardGoto(u);         // the board shows its own 18+ warning
+            if (info && info.ui && info.ui.boardOk) return app.openExternal(u);
+            sheet('<form><h2>18+</h2><p>[s4s] is part of 4chan, which is for adults. Open it in your browser?</p>' +
+                '<div class="row"><button class="btn go">Open it</button><button type="button" class="btn" data-close>Cancel</button></div></form>',
+                () => { closeSheet(); app.openExternal(u); });
+        },
+        close: () => closeMenu()
     };
-    document.addEventListener('mousedown', (e) => { if (!e.target.closest || !e.target.closest('.dn-menu, [data-dn]')) donate.close(); }, true);
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') donate.close(); });
-    window.addEventListener('resize', () => donate.close());
+    document.addEventListener('mousedown', (e) => { if (!e.target.closest || !e.target.closest('.dn-menu, [data-dn], [data-ev]')) closeMenu(); }, true);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
+    window.addEventListener('resize', () => closeMenu());
 
     window.UI = {
-        donate,
+        donate, events,
         $, esc, clock, mmss, init, setTitle, toast, sheet, closeSheet, askName, flash, chime, SOUNDS,
         get info() { return info; }, get me() { return me; }, get skin() { return lookNow || ''; }, holidayOn, holiday,
         onUi: (f) => onUiFns.push(f),
