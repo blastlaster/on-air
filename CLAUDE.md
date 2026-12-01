@@ -155,6 +155,7 @@ unless noted.
                "listenUrl": "https://…", "chattable": "",
                "banner": { "on": true, "items": ["…"], "color": "#…", "speed": 1, "font": "block", "effect": "none", "caps": false },
                "tv": { "live": false, "videoId": "", "title": "" },
+               "events": [{ "title": "…", "url": "https://…", "note": "" }],
                "panel": { "api": "https://…/api/v2", "server": 1, "requests": true } },
   "history": [{ "title": "…", "artist": "…", "requestedBy": "", "at": 0, "art": "" }],
   "onAir": [{ "name": "…", "lane": "host|cohost|caller", "color": "#…" }],
@@ -173,6 +174,12 @@ unless noted.
 - `banner`: `items` may use `%current %artist %title %dj %show %listeners
   %station %time %pin1`–`%pin5`; the app fills them in.
 - `tv.live` + `tv.videoId`: a live YouTube stream the app's TV button opens.
+- `events`: Current Events, the hosts' links to projects and threads they're
+  following (the studio's `events.set {items}`): up to 20 in order, http(s)
+  only, `title` ≤ 100 (the link's hostname when left empty), `note` ≤ 160
+  (`""` when none). Also in the published `station.json`, so it shows while the
+  engine is off. The app's 📰 Events button lists them; [s4s] threads open on
+  its board. `[]` when there are none.
 - `panel` (optional): a hosting panel with an Everestcast-style public API
   (`/history/`, `/channels/`, `/forecast/`, `/music/{id}/like|dislike/`,
   `/track_requests/`) the app uses directly while the engine is off. Use `null`
