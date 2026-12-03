@@ -604,7 +604,27 @@ async function boardMenu(w, wc, p) {
             items.push({ type: 'separator' });
         }
     }
-    if (p.linkURL && !(p.mediaType === 'image' && /4cdn\.org/.test(p.linkURL))) {
+    // A post's number is a javascript: link (it quotes the post), which Chromium reports as about:blank#blocked:
+    // copy the post's own address instead, as the "No." beside it and the replies' links have it.
+    let postLink = '';
+    if (p.linkURL && !/^https?:/i.test(p.linkURL) && /^https:\/\/boards\.4chan(nel)?\.org\//.test(wc.getURL())) {
+        try {
+            postLink = String(await wc.executeJavaScript(`(() => {
+                const el = document.elementFromPoint(${Number(p.x) || 0}, ${Number(p.y) || 0});
+                const post = el && el.closest('.post'), th = el && el.closest('.thread');
+                const no = post && (post.id.match(/^p([0-9]+)$/) || [])[1], t = th && (th.id.match(/^t([0-9]+)$/) || [])[1];
+                if (!no || !t) return '';
+                const board = location.pathname.split('/')[1];
+                const here = location.pathname.match(new RegExp('^/' + board + '/thread/' + t + '(/[^/]*)?$'));
+                const base = location.origin + (here ? location.pathname : '/' + board + '/thread/' + t);
+                return no === t ? base : base + '#p' + no;
+            })()`, true) || '');
+        } catch { /* not a post */ }
+        if (!/^https:\/\/boards\.4chan(nel)?\.org\/\w+\/thread\/\d+/.test(postLink)) postLink = '';
+    }
+    if (postLink) items.push({ label: 'Copy link to this post', click: () => clipboard.writeText(postLink) },
+        { label: 'Open post in your browser', click: () => shell.openExternal(postLink) }, { type: 'separator' });
+    else if (p.linkURL && !(p.mediaType === 'image' && /4cdn\.org/.test(p.linkURL))) {
         const link = deref(p.linkURL);
         if (/^https?:/i.test(link)) items.push({ label: 'Open link in your browser', click: () => shell.openExternal(link) });
         items.push({ label: 'Copy link address', click: () => clipboard.writeText(link) }, { type: 'separator' });

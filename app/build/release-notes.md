@@ -1,3 +1,3 @@
-## What's new in 0.5.76
+## What's new in 0.5.77
 
-- **blug.dj/jej in 3D:** the room built in blocks from its own pixel art, lit for real: shadows, club lamps lighting whoever they sweep over, the mirror ball's specks, glowing tiles and neon. Everyone's in blocks too, with wings that open and close, capes that blow out behind and tails that wag, and you can face any way: walk, or turn on the spot with Q and E. The studio's effects are built in the room too: lasers as beams through the air, fire jets off the stage, haze and smoke clouds, and confetti that lands on the floor. 🎨 Look → View → 3D, or Auto with Effects on Advanced. Everyone's still in the same room, whichever view they pick.
+- **Copy a post's link on the board:** right-click a post's number in the [s4s] board and pick **Copy link to this post**. It used to copy `about:blank#blocked`; now it gives the post's address, such as `…/thread/13313734/le-holiday-albume-volume-1#p13313787`.
