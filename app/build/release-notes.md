@@ -1,3 +1,3 @@
-## What's new in 0.5.74
+## What's new in 0.5.75
 
-- **📰 Current Events:** a new Events button just left of Links, while the hosts have any, lists the projects and threads they're following, with a note under each. [s4s] threads open on the board; other links open in your browser.
+- **One window tabs work again:** in 0.5.74 the One window's buttons along the top (Settings, Chat, blug.dj/jej and the rest) stopped responding. They open their parts again.
