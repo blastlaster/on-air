@@ -4947,7 +4947,9 @@
             const fx = joined && air.fx ? { ...air.fx, bursts } : null;
             cards25 = []; under25 = [];
             // (2.5D has a mirror ball and club lights of its own: the 2D disco ball and spotlights aren't painted on its walls.)
-            const fxR = r25 ? { ...(fx || { level: onAir.music ? 2 : 0 }), on: { ...((fx && fx.on) || {}), disco: false, spots: false } } : fx;
+            // (3D builds the lasers, fire, haze and confetti in the room itself, and its lamps and ball follow the studio: none of them painted.)
+            const fx3 = is3d() ? (fx || { level: onAir.music ? 2 : 0, on: { spots: true, disco: true }, bursts: [] }) : null;
+            const fxR = r25 ? { ...(fx || { level: onAir.music ? 2 : 0 }), on: { ...((fx && fx.on) || {}), disco: false, spots: false, ...(fx3 ? { lasers: false, smoke: false, fire: false } : {}) }, ...(fx3 ? { bursts: [] } : {}) } : fx;
             under(() => A.fxBack(lc, t, onAir, fxR));
             if (dbOn()) under(court);
             for (let i = crops.length - 1; i >= 0; i--) {                       // crop circles, under everyone
@@ -5053,7 +5055,7 @@
                 || booms.some(b => t - b.at < 0.5) || swaves.some(w => t - w.at < 0.3) ? cv.width / A.W * 2 : 0;
             if (r25) {
                 ctx.clearRect(0, 0, cv.width, cv.height);
-                v25.frame({ t, dt, air: onAir, info, talking: hostTalking, deskX: A.deskX(tvK), intro, introSecs, club: !!onAir.music, people: list25, cards: cards25,
+                v25.frame({ t, dt, air: onAir, info, talking: hostTalking, deskX: A.deskX(tvK), intro, introSecs, club: !!onAir.music, fx: fx3, people: list25, cards: cards25,
                     under: (g) => withLc(g, () => { for (const fn of under25) fn(); }) });
                 if (boothOn || cameoAt) {                                       // the corner frames: the room's own size, along the bottom
                     const k = Math.min(cv.width / A.W, cv.height / A.H), hx = (cv.width - A.W * k) / 2, hy = cv.height - A.H * k;

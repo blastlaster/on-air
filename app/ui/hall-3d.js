@@ -530,6 +530,101 @@ precision mediump float; uniform sampler2D uTex; in vec3 v; out vec4 o; void mai
             paintSides(t, o.air.music);
         }
 
+        /* ---------- stage effects, built in the room (fx: the studio's { level 0–3, on: {spots, lasers, disco, smoke, fire},
+           bursts: [{k, at}] }, as in hall-art.js): lasers as beams through the air, fire jets off the stage, haze and
+           smoke puffs, confetti from cannons at the sides ---------- */
+        const PARTY3 = ['#ff3b6b', '#ff9f1c', '#ffe600', '#39ff14', '#00e5ff', '#5a7bff', '#d14fff'].map(hexRGB);
+        const fhash = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+        const burstsOf = (fx, k, secs, t) => ((fx && fx.bursts) || []).filter(b => b.k === k && t - b.at >= 0 && t - b.at < secs);
+        /** A soft glow facing the camera: bright in the middle, nothing at the rim (rx across, ry up). */
+        function blob(Gl, c, rx, ry, col, a) {
+            const N = 12, n = B.fw.map(v => -v);
+            for (let i = 0; i < N; i++) {
+                const a0 = i / N * Math.PI * 2, a1 = (i + 1) / N * Math.PI * 2;
+                const p0 = add(add(c, B.right, Math.cos(a0) * rx), B.up, Math.sin(a0) * ry), p1 = add(add(c, B.right, Math.cos(a1) * rx), B.up, Math.sin(a1) * ry);
+                Gl.pt(c, n, col, a); Gl.pt(p0, n, col, 0); Gl.pt(p1, n, col, 0);
+            }
+        }
+        /** A beam from p to q, w wide, facing the camera: a bright core fading to its edges (a0 at p, a1 at q). */
+        function beam(Gl, p, q, w, col, a0, a1) {
+            const d = sub(q, p), s = norm(cross(d, sub(B.eye, p))), n = B.fw.map(v => -v);
+            const pe0 = add(p, s, -w), pe1 = add(p, s, w), qe0 = add(q, s, -w), qe1 = add(q, s, w);
+            for (const [pe, qe] of [[pe0, qe0], [pe1, qe1]]) {
+                Gl.pt(p, n, col, a0); Gl.pt(pe, n, col, 0); Gl.pt(qe, n, col, 0);
+                Gl.pt(p, n, col, a0); Gl.pt(qe, n, col, 0); Gl.pt(q, n, col, a1);
+            }
+        }
+        function stageFx(t, fx, G, Gl) {
+            if (!fx) return;
+            const lv = fx.level || 0, on = fx.on || {}, beat = Math.floor(t * 2);
+            // Lasers: heads either side of the stage, beams fanning out over the floor; a strobe at a rave.
+            const zap = burstsOf(fx, 'lasers', 3, t).length > 0, L = zap ? 3 : lv;
+            if ((on.lasers && lv >= 2) || zap) {
+                for (const [ox, side] of [[30, 1], [210, -1]]) G.box(ox - 2, ox + 2, 13, 16, Z0 + 4, Z0 + 8, [0.13, 0.12, 0.17], { front: [0.2, 0.9, 0.4], g: 0 });
+                if (!(L >= 3 && (t * 4) % 1 > 0.7)) {
+                    const n = L >= 3 ? 5 : 3;
+                    for (const [ox, side] of [[30, 1], [210, -1]]) for (let i = 0; i < n; i++) {
+                        const a = Math.sin(t * (L >= 3 ? 2.2 : 1.2) + i * 0.9 + side) * 0.9;
+                        const P = [ox, 14.5, Z0 + 8], Tg = [ox + side * (60 + i * 25) + Math.sin(a) * 90, 0, 96 + 48 * Math.sin(t * (L >= 3 ? 1.7 : 0.9) + i * 1.3 + side)];
+                        const col = PARTY3[(i * 2 + (side > 0 ? 0 : 3) + beat) % PARTY3.length];
+                        beam(Gl, P, Tg, 0.35, col, 1, 0.8);                               // the core
+                        beam(Gl, P, Tg, 1.6, col, 0.22, 0.12);                            // the haze it lights
+                        blob(Gl, add(Tg, [0, 0.4, 0]), 2.2, 1.2, col, 0.9);               // where it hits the floor
+                    }
+                    for (const ox of [30, 210]) blob(Gl, [ox, 14.5, Z0 + 8.2], 2.5, 2.5, [0.6, 1, 0.7], 0.8);
+                }
+            }
+            // Fire: jets off the front of the stage on every other bar at a rave, and in waves when someone sets it off.
+            const jets = [];
+            if (on.fire && lv >= 3 && beat % 4 === 0 && (t * 2) % 1 < 0.7) jets.push([37, 14], [203, 14]);
+            for (const b of burstsOf(fx, 'fire', 2.9, t)) {
+                const s = t - b.at;
+                [[37, 203], [64, 176], [91, 149], [113, 127]].forEach((xs, i) => { const a = s - i * 0.4; if (a >= 0 && a < 0.9) for (const x of xs) jets.push([x, (20 + i * 4) * Math.min(1, a / 0.12)]); });
+                if (s >= 1.75) for (const xs of [[37, 203], [64, 176], [91, 149], [113, 127]]) for (const x of xs) jets.push([x, 36 * Math.min(1, (s - 1.75) / 0.12, (2.9 - s) / 0.25)]);
+            }
+            const FIRE = ['#fff3a0', '#ffc046', '#ff6a1f', '#c8102e'].map(hexRGB), fz = Z0 + 12;
+            for (const [x, h0] of jets) {
+                G.box(x - 2.5, x + 2.5, 0, 1.2, fz - 2.5, fz + 2.5, [0.16, 0.14, 0.22], { top: [0.25, 0.22, 0.3] });      // the burner
+                const hh = h0 * 1.3 * (0.75 + 0.25 * Math.sin(t * 23 + x)), N = Math.max(2, Math.round(hh / 2));
+                for (let i = 0; i < N; i++) {
+                    const k = i / N, y = 1.5 + k * hh, j = Math.sin(t * 31 + i * 0.9 + x) * k * 2.5, w = Math.max(0.8, (1 - k) * 4.5);
+                    blob(Gl, [x + j, y, fz], w, 2.2, FIRE[k < 0.2 ? 0 : k < 0.45 ? 1 : k < 0.75 ? 2 : 3], 0.75);
+                }
+                blob(Gl, [x, 0.6, fz + 4], 12, 4, [1, 0.45, 0.1], 0.35 * Math.min(1, hh / 18));                          // its light on the floor
+            }
+            // Haze rolling across the front of the stage (thicker at a rave), and puffs that rise and spread.
+            const SM = [0.85, 0.83, 0.94], haze = (on.smoke && lv >= 2) ? (lv >= 3 ? 0.2 : 0.13) : 0;
+            if (haze) for (let i = 0; i < 12; i++) {
+                const x = ((i * 31 + t * (6 + i % 3 * 3)) % 300) - 30, y = 3 + (i % 3) * 2.5 + Math.sin(t * 0.7 + i), z = Z0 + 10 + (i % 4) * 7;
+                blob(Gl, [x, y, z], 24, 6, SM, haze * (0.6 + 0.4 * Math.sin(t + i)));
+            }
+            for (const b of burstsOf(fx, 'smoke', 7, t)) {
+                const s = t - b.at, fade = Math.max(0, 1 - s / 7) * Math.min(1, s / 0.3);
+                for (let i = 0; i < 16; i++) {
+                    const x = 20 + fhash(i + b.at) * 200 + Math.sin(s * 0.8 + i) * 6, z = Z0 + 8 + fhash(i + 3) * 50, y = 2 + s * 4 + fhash(i + 7) * 4;
+                    blob(Gl, [x, y, z], 12 + s * 4, 6 + s * 2, SM, 0.4 * fade);
+                }
+            }
+            // Confetti: two cannons each side fire it up and across the room; it slows, flutters and lands on the floor.
+            for (const b of burstsOf(fx, 'confetti', 7.5, t)) {
+                const s = t - b.at, end = Math.min(1, (7.5 - s) / 1.2), D = 2.4;
+                for (const v of [0, 0.45]) { const f = 1 - (s - v) / 0.3; if (f > 0 && f <= 1) for (const cx of [-1, 241]) blob(Gl, [cx, 18, 112], 10 * (2 - f), 8 * (2 - f), [1, 0.96, 0.78], 0.9 * f); }
+                if (end <= 0) continue;
+                for (let i = 0; i < 140; i++) {
+                    const side = i % 2 ? 1 : -1, h1 = fhash(i + b.at * 3), h2 = fhash(i * 5 + b.at), h3 = fhash(i * 7 + b.at * 2);
+                    const at = s - (i % 4 < 2 ? 0 : 0.45) - h2 * 0.1;
+                    if (at <= 0) continue;
+                    const e = (1 - Math.exp(-D * at)) / D, vx = 70 + h1 * 160, up = 30 + h2 * 40, fall = 5 + h3 * 4;
+                    const x = side < 0 ? -1 + vx * e : 241 - vx * e, z = 112 + (h3 - 0.5) * 70 * Math.min(1, e * 2);
+                    const yy = 18 + up * e - fall * Math.max(0, at - e), y = Math.max(0.15, yy), lying = yy <= 0.15;
+                    const sway = lying ? 0 : Math.sin(at * 5 + i) * 1.5, ang = lying ? h1 * 6 : at * (6 + h2 * 6) + i;
+                    const c = [x + sway, y, z], u = [Math.cos(ang) * 0.6, lying ? 0 : 0.6 * Math.sin(ang * 0.7), Math.sin(ang) * 0.6], r = lying ? [-u[2], 0, u[0]] : [0.5, Math.cos(ang) * 0.5, 0];
+                    const col = PARTY3[i % PARTY3.length].map(q => q * end + 0.02);
+                    G.quad(add(add(c, u, -1), r, -1), add(add(c, u, 1), r, -1), add(add(c, u, 1), r, 1), add(add(c, u, -1), r, 1), lying ? [0, 1, 0] : norm(cross(u, r)), col, 0.4);
+                }
+            }
+        }
+
         /* ---------- what moves, each frame ---------- */
         function dynamicGeo(t, o, LIGHTS) {
             const a = o.air, G = new Geo(), Gl = new Geo(), C = hexRGB;
@@ -749,9 +844,13 @@ precision mediump float; uniform sampler2D uTex; in vec3 v; out vec4 o; void mai
             B = basis(cam); VP = viewProj(B, W / H, cam.fov);
             const pa = ndc(VP, [120, 0, 104]), pb = ndc(VP, [121, 0, 104]);
             if (pa && pb) unit = Math.abs(pb[0] - pa[0]) * W / 2;
-            const club = !!(o.club || o.intro != null), LIGHTS = lightsAt(t, { ...o, club: o.club });
+            // The lamps and the ball's specks follow the studio's effects (spotlights, the disco ball), or the music on an older station.
+            const fx = o.fx, lv = fx ? fx.level || 0 : 0, fon = (fx && fx.on) || {};
+            const spots = fx ? !!(fon.spots && lv >= 1) : !!o.club, disco = fx ? !!(fon.disco && lv >= 2) : !!o.club;
+            const club = !!(o.club || o.intro != null), LIGHTS = lightsAt(t, { ...o, club: spots });
             paintAll(t, o); TX.room.up(); TX.side.up();
             const { G, Gl } = dynamicGeo(t, o, LIGHTS);
+            stageFx(t, o.fx, G, Gl);
             const pics = pictureBlocks(o), bodies = [];
             const { cards, pools, dashes } = paintCards(t, o.cards || [], bodies, dt);
             // A dash: speed lines streaming out behind them (as in 2D), bright at the near end, fading away.
@@ -808,7 +907,7 @@ precision mediump float; uniform sampler2D uTex; in vec3 v; out vec4 o; void mai
             gl.uniform3fv(U.uAmb, club ? [0.2, 0.18, 0.3] : [0.42, 0.4, 0.52]);
             gl.uniform3fv(U.uKeyCol, club ? [0.3, 0.27, 0.38] : [0.72, 0.68, 0.78]);
             gl.uniform3fv(U.uKeyDir, KEY); gl.uniform3fv(U.uBall, ballAt()); gl.uniform3fv(U.uEye, B.eye);
-            gl.uniform1f(U.uDisco, o.club ? 0.85 * ballK : 0); gl.uniform1f(U.uTime, t % 1000); gl.uniform1f(U.uShadowOn, 1);
+            gl.uniform1f(U.uDisco, disco ? 0.85 * ballK : 0); gl.uniform1f(U.uTime, t % 1000); gl.uniform1f(U.uShadowOn, 1);
             gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, shTex); gl.uniform1i(U.uSh, 1); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(U.uTex, 0);
             const draw = (m, M, d = {}) => {
                 gl.uniformMatrix4fv(U.uM, false, M); gl.uniform1i(U.uMode, d.tex ? 1 : 0);
