@@ -204,44 +204,56 @@
         const low = document.createElement('canvas'); low.width = A.W; low.height = A.H;
         let lc = low.getContext('2d');          // (2.5D points this at its own pictures for a moment: see card / under)
 
-        /* ---------- the view: 2D (today's) or 2.5D (hall-25d.js, loaded when first wanted) ----------
-           Auto follows the app's Effects setting (Simple: 2D; Mid and Advanced: 2.5D, and 3D once there is one);
-           🎨 Look → View picks one on this computer. Either way the room is the same room: 2.5D only draws it
-           differently (design/hall-25d-scope.md). Without WebGL the room stays 2D. */
+        /* ---------- the view: 2D (today's), 2.5D (hall-25d.js) or 3D (hall-3d.js), each loaded when first wanted ----------
+           Auto follows the app's Effects setting (Simple: 2D; Mid: 2.5D; Advanced: 3D); 🎨 Look → View picks one on
+           this computer. Whichever, the room is the same room: 2.5D and 3D only draw it differently (both take the
+           same calls, so `v25` below is whichever is on). Without WebGL 2, 3D is 2.5D; without WebGL, the room stays 2D. */
         let tvVid = '', screenLive = false;                   // FunpostTV on the stage screen (screenTv), and its sound (setTvSound)
         let tvSound = false, tvSoundWant = false, tvSoundAuto = false, radioWas = false, tvRadioStopping = false;
         let tvq = null, tvqAt = 0, tvReqSound = false, tvReqRadio = false, tvReqLast = '';   // FunpostTV requests (engine/tv-requests.js)
-        let viewPref = 'auto', v25 = null, v25Loading = false, v25Failed = false, r25 = false;
+        let viewPref = 'auto', v25 = null, v25Kind = '', v25Loading = false, v25Failed = false, v3Failed = false, r25 = false;
         try { viewPref = localStorage.getItem('ltl.hallView') || 'auto'; } catch { /* default */ }
         const fxLevel = () => { const c = document.body.classList; return c.contains('fx-adv') ? 'advanced' : c.contains('fx-mid') ? 'mid' : 'simple'; };
         const v25Offered = () => true;
-        const viewWanted = () => { const v = viewPref === 'auto' ? (fxLevel() === 'simple' ? '2d' : '3d') : viewPref; return v === '3d' ? '25d' : v; };   // (no 3D yet: 2.5D)
+        const viewWanted = () => {
+            const v = viewPref === 'auto' ? ({ simple: '2d', mid: '25d', advanced: '3d' })[fxLevel()] : viewPref;
+            return v === '3d' && v3Failed ? '25d' : v;
+        };
+        const is3d = () => r25 && v25Kind === '3d';
+        /** Is the room drawn by 2.5D or 3D now? (Loads it the first time, and swaps one for the other.) */
         function want25() {
-            if (viewWanted() !== '25d' || v25Failed) return false;
-            if (v25) return true;
-            if (!v25Loading) {
-                v25Loading = true;
-                const go = () => {
-                    v25 = window.HallView25 && window.HallView25.create();
-                    if (!v25) { v25Failed = true; U.toast('2.5D needs WebGL, which isn’t available here: the room stays 2D'); return; }
-                    v25.el.style.cssText = 'position:absolute;pointer-events:none;image-rendering:auto';
-                    v25.el.hidden = true;
-                    cv.style.position = 'relative';                  // the names and bubbles, over the 2.5D room
-                    stage.insertBefore(v25.el, cv);
-                };
-                if (window.HallView25) go();
-                else { const sc = document.createElement('script'); sc.src = HERE + 'hall-25d.js' + HERE_Q; sc.onload = go; sc.onerror = () => { v25Failed = true; }; document.head.appendChild(sc); }
-            }
+            const kind = viewWanted();
+            if ((kind !== '25d' && kind !== '3d') || v25Failed) return false;
+            if (v25 && v25Kind === kind) return true;
+            if (v25Loading) return false;
+            if (v25) { v25.destroy(); v25 = null; v25Kind = ''; }
+            v25Loading = true;
+            const G = kind === '3d' ? 'HallView3D' : 'HallView25';
+            const go = () => {
+                v25Loading = false;
+                v25 = window[G] && window[G].create();
+                if (!v25 && kind === '3d') { v3Failed = true; U.toast('3D needs WebGL 2, which isn’t available here: the room is 2.5D'); return; }
+                if (!v25) { v25Failed = true; U.toast('2.5D needs WebGL, which isn’t available here: the room stays 2D'); return; }
+                v25Kind = kind;
+                v25.el.style.cssText = 'position:absolute;pointer-events:none;image-rendering:auto';
+                v25.el.hidden = true;
+                cv.style.position = 'relative';                  // the names and bubbles, over the 2.5D or 3D room
+                stage.insertBefore(v25.el, cv);
+            };
+            const failed = () => { v25Loading = false; if (kind === '3d') v3Failed = true; else v25Failed = true; };
+            if (window[G]) go();
+            else { const sc = document.createElement('script'); sc.src = HERE + (kind === '3d' ? 'hall-3d.js' : 'hall-25d.js') + HERE_Q; sc.onload = go; sc.onerror = failed; document.head.appendChild(sc); }
             return false;
         }
         offs.push(() => { if (v25) v25.destroy(); });
         // On battery (a phone, a laptop unplugged), 2.5D draws 30 times a second instead of 60.
         let onBattery = false;
         try { if (navigator.getBattery) navigator.getBattery().then((b) => { const f = () => { onBattery = !b.charging; }; f(); b.addEventListener('chargingchange', f); }).catch(() => {}); } catch { /* not told */ }
-        /* In 2.5D the room's own 2D drawing code draws everything still, just somewhere else:
+        /* In 2.5D (and 3D) the room's own 2D drawing code draws everything still, just somewhere else:
            card(): something standing in the room (people, Daniel, an explosion, the UFO) — drawn into a card of its
              own, stood up where it is. (x, y): the room point it stands on; lift: how far up; w × h: room pixels
-             around it, (x, y) being (ax, ay) in that.
+             around it, (x, y) being (ax, ay) in that. who (people, for 3D): their parts one at a time, so the body
+             can be built in blocks with the aura and the rest on cards behind and in front (hall-3d.js frame).
            under(): something lying on the floor or the wall (crop circles, the court, stage effects) — drawn into
              the room's own picture.
            spot(): the screen overlays (bonks, held things, badges...) are drawn as in 2D, in screen pixels, around
@@ -250,9 +262,9 @@
         let cards25 = [], under25 = [];
         const withLc = (g, fn) => { const keep = lc; lc = g; try { return fn(); } finally { lc = keep; } };
         let fadeFrom = null;                    // (watching FunpostTV: anyone further forward than your seat is see-through)
-        function card(x, y, lift, w, h, ax, ay, fn, shadow) {
+        function card(x, y, lift, w, h, ax, ay, fn, shadow, who) {
             if (!r25) return fn();
-            cards25.push({ x, y, lift, w, h, ax, ay, shadow, fade: fadeFrom != null && y > fadeFrom ? 0.3 : 0, paint: (g) => withLc(g, fn) });
+            cards25.push({ x, y, lift, w, h, ax, ay, shadow, fade: fadeFrom != null && y > fadeFrom ? 0.3 : 0, paint: (g) => withLc(g, fn), who: who || null });
         }
         function under(fn) { if (r25) under25.push(fn); else fn(); }
         let spotU = 1;
@@ -312,7 +324,7 @@
             if (!p) return stopWatch();
             if (!watch.seated) {
                 if (Math.abs(p.tx - watch.x) > 0.5 || Math.abs(p.ty - watch.y) > 0.5) return stopWatch();      // walked off somewhere else
-                if (!p.walking && Math.hypot(p.x - watch.x, p.y - watch.y) < 2) { watch.seated = true; p.face = p.x <= 120 ? 1 : -1; setPose('sit'); paintWatch(); wakeWatch(); }
+                if (!p.walking && Math.hypot(p.x - watch.x, p.y - watch.y) < 2) { watch.seated = true; p.face = p.x <= 120 ? 1 : -1; p.d = 4; setPose('sit'); paintWatch(); wakeWatch(); }
             } else if (p.walking || !SEATED.has(p.e || '')) stopWatch();
         }
         function paintWatch() {
@@ -561,7 +573,18 @@
             const [x, y] = toPx(p.x, p.y);
             const old = people.get(p.h);
             people.set(p.h, { h: p.h, n: p.n, c: p.c || '', l: p.l, o: p.o || '', f: p.f || '', s: !!p.s, g: p.g || '', a: p.a || '', star: starTill(p.star) || (old ? old.star : 0), afk: p.afk || '', trail: [], atrail: [],
-                x: old ? old.x : x, y: old ? old.y : y, tx: x, ty: y, e: p.e || '', et: now(), face: 1, walking: false, say: '', sayUntil: 0 });
+                x: old ? old.x : x, y: old ? old.y : y, tx: x, ty: y, e: p.e || '', et: now(), face: faceOfDir(p.d) || 1, d: p.d || 0, walking: false, say: '', sayUntil: 0 });
+        }
+        /* Which way someone faces, for the 3D view: d 0–7, 0 towards the front of the room (down the screen), each one
+           more an eighth of a turn to their left. Walking turns you; ↺ ↻ (Q, E) turn you on the spot. 2D and 2.5D only
+           use it for left or right. */
+        const dirOf = (dx, dy) => ((Math.round(Math.atan2(dx, dy) / (Math.PI / 4)) % 8) + 8) % 8;
+        function faceOfDir(d) { const s = Math.round(Math.sin((d || 0) * Math.PI / 4) * 2); return s > 0 ? 1 : s < 0 ? -1 : 0; }
+        function turn(s) {
+            const p = mine();
+            if (!p || held(me, now())) return;
+            p.d = ((p.d || 0) + s + 8) % 8;
+            p.face = faceOfDir(p.d) || p.face;
         }
         // The gold star for surviving Burgertime: up for BT_STAR_MS (real time). Older engines send true.
         const BT_STAR_MS = 15000;
@@ -684,6 +707,7 @@
                 case 'hall-afk': { const p = people.get(m.h); if (p) p.afk = m.afk || ''; break; }      // /afk (engine/chat-commands.js)
                 case 'hall-hold': { const p = people.get(m.h); if (p) p.o = m.o; if (m.h === me) paintEmoji(); break; }
                 case 'hall-mood': { const p = people.get(m.h); if (p) p.f = m.f; if (m.h === me) paintEmoji(); break; }
+                case 'hall-turn': { const p = people.get(m.h); if (p && m.h !== me) { p.d = m.d || 0; p.face = faceOfDir(p.d) || p.face; } break; }
                 case 'hall-act': {
                     const p = people.get(m.h);
                     if (p && m.a === 'jump') p.jumpAt = now();
@@ -725,7 +749,7 @@
                 case 'hall-tv-results': tvReqResults(m); break;
                 case 'hall-tv-skipped': U.toast('📺 Skipped “' + m.title + '”: ' + m.why); break;
                 case 'hall-tv-requested': tvReqBusy = false; tvReqQ = ''; tvReqTyped = ''; tvReqRes = null; U.toast('📺 Asked for: ' + m.title + (m.wait ? ' (' + m.wait + ' ahead)' : '')); paintTvReqPanel(); break;
-                case 'hall-cam':                                                // the host moves the 2.5D camera for a moment (2D: nothing)
+                case 'hall-cam':                                                // the host moves the 2.5D or 3D camera for a moment (2D: nothing)
                     if (v25) v25.cue(m.shot);
                     break;
                 case 'hall-fx':
@@ -867,7 +891,7 @@
 
         /* ---------- moving ---------- */
         const keys = new Set();
-        let sentAt = 0, lastSent = '', padWas = [];
+        let sentAt = 0, lastSent = '', padWas = [], turnSent = 0, turnAt = 0;
         /* ---------- Super Nice Kart (engine/hall-kart.js), seen from behind the kart ----------
            Lobbies: open one from 🎮 Games (or the station opens one for the room); up to 8 race in it, one race
            after another, a leaderboard adding up, a vote on the next track, until the last one leaves; anyone
@@ -4371,6 +4395,8 @@
             ...EMOTES.map(([id, icon, name]) => ({ id: 'e:' + id, icon, name, run: () => emote(id) })),
             { id: 'jump', icon: '⏫', name: 'Jump', run: () => act('jump') },
             { id: 'dash', icon: '💨', name: 'Dash (hold to sprint)', run: () => act('dash') },
+            { id: 'turn:l', icon: '↺', name: 'Turn to your left (3D shows which way you face)', run: () => turn(1) },
+            { id: 'turn:r', icon: '↻', name: 'Turn to your right (3D shows which way you face)', run: () => turn(-1) },
             ...HITS.map(([k, icon, name]) => ({ id: 'duel:' + k, icon, name: name + ' your opponent', duel: true, run: () => duelHit(k) })),
             ...BURSTS.map(([k, icon, name]) => ({ id: 'burst:' + k, icon, name, run: () => burst(k) })),
             { id: 'emoji', icon: '😀', name: 'Emoji, things to hold, feelings and glowsticks', run: () => toggleEmoji() },
@@ -4381,13 +4407,15 @@
             { id: 'tvsound', icon: '📺', name: 'Listen to FunpostTV (again: the radio)', run: () => { const on = !tvSoundWant; setTvSound(on); if (tvOnNow()) tvReqRadio = !on; tvReqSound = false; } },
             { id: 'tvreq', icon: '📥', name: 'Request a video for FunpostTV', run: () => openTvReq() }
         ];
-        const KEYS0 = Object.fromEntries([...EMOTES.slice(0, 10).map(([id], i) => ['e:' + id, String((i + 1) % 10)]), ['jump', ' '], ['dash', 'Shift'], ['duel:bonk', 'j'], ['duel:slap', 'k'], ['duel:snowball', 'l']]);
+        const KEYS0 = Object.fromEntries([...EMOTES.slice(0, 10).map(([id], i) => ['e:' + id, String((i + 1) % 10)]), ['jump', ' '], ['dash', 'Shift'], ['duel:bonk', 'j'], ['duel:slap', 'k'], ['duel:snowball', 'l'], ['turn:l', 'q'], ['turn:r', 'e']]);
         const RESERVED = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'enter', 'escape', 'tab'];
         let keymap = null;
         try { keymap = JSON.parse(localStorage.getItem('ltl.hallKeys') || 'null'); } catch { /* the usual */ }
         if (!keymap || typeof keymap !== 'object') keymap = { ...KEYS0 };
         // Keys chosen before there were duels: give the duel ones theirs, where the key's free.
         if (!Object.keys(keymap).some(id => id.startsWith('duel:'))) for (const id of ['duel:bonk', 'duel:slap', 'duel:snowball']) if (!Object.values(keymap).includes(KEYS0[id])) keymap[id] = KEYS0[id];
+        // Likewise the turning keys, from before you could turn.
+        if (!Object.keys(keymap).some(id => id.startsWith('turn:'))) for (const id of ['turn:l', 'turn:r']) if (!Object.values(keymap).includes(KEYS0[id])) keymap[id] = KEYS0[id];
         const keyNorm = (k) => (k.length === 1 ? k.toLowerCase() : k);
         const keyName = (k) => (k === ' ' ? 'Space' : k.length === 1 ? k.toUpperCase() : k);
         const keyShort = (k) => (k === ' ' ? '␣' : k === 'Shift' ? '⇧' : k.length === 1 ? k.toUpperCase() : k.replace(/^Arrow/, '').slice(0, 3));
@@ -4509,6 +4537,7 @@
                     p.y = clampY(p.y + push[1] * sp * 0.7 * dt);
                     p.tx = p.x; p.ty = p.y; p.walking = true;
                     if (Math.abs(push[0]) > 0.2) p.face = push[0] < 0 ? -1 : 1;
+                    p.d = dirOf(push[0], push[1]);
                     // Tell the room where you'll be a moment from now, a few times a second.
                     // In a duel or dodgeball, more often and less far ahead (engine/hall.js sends these on at once).
                     const game = !!duelOf(me) || (dbOn() && db.state !== 'over' && dbTeam(me) >= 0);
@@ -4535,9 +4564,12 @@
                     const s = Math.min(d, SPEED * keepUp * (q.dashUntil > t ? DASH_SPEED : fast ? SPRINT.mult : 1) * (q.h === me && charging ? 0.5 : 1) * slowOf(q.h, t) * dt);
                     q.x += dx / d * s; q.y += dy / d * s;
                     if (Math.abs(dx) > 0.5) q.face = dx < 0 ? -1 : 1;
+                    q.d = dirOf(dx, dy);
                 }
                 if (ONE_SHOT[q.e] && t - q.et > ONE_SHOT[q.e]) q.e = '';
             }
+            // Which way you face: the room's told when it changes (a few times a second at most).
+            if (p && (p.d || 0) !== turnSent && t - turnAt > 0.15) { turnSent = p.d || 0; turnAt = t; core.send({ t: 'hall-turn', d: turnSent }); }
             hitWhenClose();
         }
 
@@ -4949,40 +4981,57 @@
                 const po = { x: p.x + ox, y: p.y + oy - (p.lift || 0) - (ay ? ay.lift : 0), face: p.face, step: p.walking ? Math.floor(t * 8) % 2 : undefined, emote: p.e || (og ? 'sit' : p.e), et: t - p.et, t, talk: p.sayUntil > t,
                     mood: p.f, jumpT: p.jumpAt ? t - p.jumpAt : null, dash: p.dashUntil > t, hover: p.hover, noShadow: !!(ay && ay.lift) };
                 if (r25) list25.push({ h: p.h, x: po.x, y: p.y, lift: p.y - po.y });
-                (hideMe && p.h === me ? (x, y, l, w, h, ax, ay, fn) => fn() : card)(po.x, p.y, p.y - po.y, 72, 100, 36, 84, () => {
-                if (ay) lc.globalAlpha = ay.a;
                 const au = auraOf(p.a);
-                if (au) {
-                    // Ultra's afterimages: where you've just been, for a moment.
-                    if (au[1] === 'ultra') {
-                        p.atrail = p.atrail || [];
-                        const last = p.atrail[p.atrail.length - 1];
-                        if (!last || Math.hypot(last[0] - po.x, last[1] - po.y) > 2.5) p.atrail.push([po.x, po.y, t]);
-                        while (p.atrail.length && t - p.atrail[0][2] > 0.35) p.atrail.shift();
-                    }
-                    A.aura(lc, au[1], au[2], po.x, po.y, t, false, p.l, po, p.atrail);
-                }
                 // In a game: a ring in your team's colour at your feet; out, you're faded.
-                const team = dbOn() ? dbTeam(p.h) : -1, out = team >= 0 && dbOut(p.h);
-                if (team >= 0) { lc.fillStyle = out ? '#77708a' : DB_TEAMS[team][1]; lc.globalAlpha = 0.8; lc.beginPath(); lc.ellipse(po.x, po.y, 6, 2, 0, 0, Math.PI * 2); lc.fill(); lc.globalAlpha = 1; }
-                if (out) lc.globalAlpha = 0.45;
-                else if (fight && p.h !== fight.a && p.h !== fight.b) lc.globalAlpha = 0.22;     // in a duel: only the two of you
-                const bl = blasted.get(p.h);
-                if (bl && t >= bl.end) blasted.delete(p.h);
-                if (bl && t < bl.end) {
-                    if (t > bl.end - SHAKE_S) po.x += Math.floor(t * 30) % 2 ? 1 : -1;      // shaking it off
-                    if (t < bl.land + CHAR_S) heads.set(p.h, charred(p.l, po, t, bl));
-                    else heads.set(p.h, A.person(lc, p.l, po));
-                    if (t > bl.end - SHAKE_S) dust(po, t, bl);
-                } else heads.set(p.h, A.person(lc, p.l, po));
-                lc.globalAlpha = 1;
-                if (au) A.aura(lc, au[1], au[2], po.x, po.y, t, true, p.l, po);
-                if (og) crtTops.set(p.h, A.crt(lc, crtX(p), p.y, t, og.kind));
-                if (p.star > performance.now()) A.star(lc, po.x, heads.get(p.h) - 4, t);           // survived Burgertime
-                if (p.afk) A.afkFlag(lc, po.x, heads.get(p.h), t);                       // away (/afk)
-                const back = btBack.get(p.h);
-                if (back && t - back < 1) A.sparkle(lc, po.x, po.y, t - back); else if (back) btBack.delete(p.h);
-                }, !po.noShadow);
+                const team = dbOn() ? dbTeam(p.h) : -1, out = team >= 0 && dbOut(p.h), dim = !!(fight && p.h !== fight.a && p.h !== fight.b);
+                /** Them, in the order 2D layers them: the aura behind (aura0), the team ring (under), the body, the
+                    aura in front (aura1), then what's over them (a CRT, a star, the afk flag, a sparkle). One part, or all. */
+                const drawP = (part) => {
+                    const all = !part;
+                    if (ay) lc.globalAlpha = ay.a;
+                    if (au && (all || part === 'aura0')) {
+                        // Ultra's afterimages: where you've just been, for a moment.
+                        if (au[1] === 'ultra') {
+                            p.atrail = p.atrail || [];
+                            const last = p.atrail[p.atrail.length - 1];
+                            if (!last || Math.hypot(last[0] - po.x, last[1] - po.y) > 2.5) p.atrail.push([po.x, po.y, t]);
+                            while (p.atrail.length && t - p.atrail[0][2] > 0.35) p.atrail.shift();
+                        }
+                        A.aura(lc, au[1], au[2], po.x, po.y, t, false, p.l, po, p.atrail);
+                    }
+                    if (team >= 0 && (all || part === 'under')) { lc.fillStyle = out ? '#77708a' : DB_TEAMS[team][1]; lc.globalAlpha = 0.8; lc.beginPath(); lc.ellipse(po.x, po.y, 6, 2, 0, 0, Math.PI * 2); lc.fill(); lc.globalAlpha = 1; }
+                    if (all || part === 'body') {
+                        if (out) lc.globalAlpha = 0.45;
+                        else if (dim) lc.globalAlpha = 0.22;                                   // in a duel: only the two of you
+                        const bl = blasted.get(p.h);
+                        if (bl && t >= bl.end) blasted.delete(p.h);
+                        if (bl && t < bl.end) {
+                            if (t > bl.end - SHAKE_S) po.x += Math.floor(t * 30) % 2 ? 1 : -1;      // shaking it off
+                            if (t < bl.land + CHAR_S) heads.set(p.h, charred(p.l, po, t, bl));
+                            else heads.set(p.h, A.person(lc, p.l, po));
+                            if (t > bl.end - SHAKE_S) dust(po, t, bl);
+                        } else heads.set(p.h, A.person(lc, p.l, po));
+                    }
+                    lc.globalAlpha = 1;
+                    if (au && (all || part === 'aura1')) A.aura(lc, au[1], au[2], po.x, po.y, t, true, p.l, po);
+                    if (all || part === 'over') {
+                        if (og) crtTops.set(p.h, A.crt(lc, crtX(p), p.y, t, og.kind));
+                        if (p.star > performance.now()) A.star(lc, po.x, heads.get(p.h) - 4, t);           // survived Burgertime
+                        if (p.afk) A.afkFlag(lc, po.x, heads.get(p.h), t);                       // away (/afk)
+                        const back = btBack.get(p.h);
+                        if (back && t - back < 1) A.sparkle(lc, po.x, po.y, t - back); else if (back) btBack.delete(p.h);
+                    }
+                };
+                // 3D: the body built in blocks (unless they're see-through or charred: then a flat card, as in 2.5D).
+                const blNow = blasted.get(p.h);
+                const who = is3d() ? {
+                    h: p.h, look: p.l, emote: po.emote, walking: !!p.walking, face: p.face, dir: p.d || 0, dash: !!po.dash,
+                    solid: !ay && !out && !dim && !(blNow && t < blNow.end),
+                    aura: au ? [au[1], au[2] || ''] : null, under: team >= 0, over: !!(og || p.star > performance.now() || p.afk || btBack.has(p.h)),
+                    paint: (g, part) => withLc(g, () => drawP(part)),
+                    body: (g, part, out) => withLc(g, () => { const y = A.person(lc, p.l, { ...po, face: 1, part, noShadow: true, out }); if (part === 'body') heads.set(p.h, y); })
+                } : null;
+                (hideMe && p.h === me ? (x, y, l, w, h, ax, ay, fn) => fn() : card)(po.x, p.y, p.y - po.y, 72, 100, 36, 84, () => drawP(), !po.noShadow, who);
             }
             if (!danielDrawn && btD) card(btD.x, btD.y, 0, 200, 190, 100, 176, () => { danielTop = drawDaniel(t); });
             else if (!danielDrawn) danielTop = drawDaniel(t);
@@ -5127,7 +5176,7 @@
                     '<button type="button" class="hl-sw hl-nc" data-nc="' + c + '" title="' + (c || 'The usual') + '" style="background:' + (c || '#2a2438') + '">' + (c ? '' : '✕') + '</button>').join('') + '</div></div>' +
                 sec('Options') +
                 (v25Offered() ? '<div class="hl-row"><span>View</span><select data-view>' +
-                    [['auto', 'Auto (Effects ' + ({ simple: 'Simple: 2D', mid: 'Mid: 2.5D', advanced: 'Advanced: 2.5D' })[fxLevel()] + ')'], ['2d', '2D'], ['25d', '2.5D'], ['3d', '3D (coming: 2.5D for now)']].map(([v, n]) =>
+                    [['auto', 'Auto (Effects ' + ({ simple: 'Simple: 2D', mid: 'Mid: 2.5D', advanced: 'Advanced: 3D' })[fxLevel()] + ')'], ['2d', '2D'], ['25d', '2.5D'], ['3d', '3D']].map(([v, n]) =>
                         '<option value="' + v + '"' + (viewPref === v ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></div>' : '') +
                 '<div class="hl-row"><span>This panel</span><label class="hl-auto"><input type="checkbox" data-lookauto' + (lookAuto ? ' checked' : '') + '> Close it when I click the room or walk</label></div>' +
                 '<div class="hl-row"><span>Fun</span><label class="hl-safe"><input type="checkbox" data-safe' + (safe ? '' : ' checked') + '> Bonks, fish slaps and snowballs ' +

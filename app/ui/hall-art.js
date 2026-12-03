@@ -952,11 +952,18 @@
     }
     /**
      * o = { x, y, face (1 right, -1 left), step (0/1 while walking), emote (wave dance jump sit cheer clap point spin headbang sleep
-     *       robot worm breakdance moonwalk dab 67 egyptian), et (seconds into the emote), t, talk }
+     *       robot worm breakdance moonwalk dab 67 egyptian), et (seconds into the emote), t, talk,
+     *       part (3D, which builds each in blocks of its own: 'body' everything but what's on the back and the ride,
+     *       'back' only what's on the back, 'ride' only the UFO, 'rear' the body seen from behind — drawn where the
+     *       front is, so it lines up: no face, hair over the back of the head, no cap brim or shirt front; unset, all of it;
+     *       'body' draws the face looking straight out, centred, as 3D needs),
+     *       out (3D: given an object, out.hy is set to the top of the head) }
      */
     function person(ctx, look, o) {
         l = ctx;
         const e0 = o.emote || '';
+        const part = o.part || '', rear = part === 'rear', ahead = part === 'body';      // ahead: the face straight on (3D)
+        if (part === 'back' || part === 'ride') { if (e0 === 'sleep' || e0 === 'worm' || e0 === 'breakdance') return o.y; }
         if (!o.inner && (e0 === 'sleep' || e0 === 'worm' || e0 === 'breakdance')) return floorMove(ctx, look, o, e0);
         const L = look || {};
         const skin = SKIN[L.skin] || SKIN[0], hc = HAIR_COLOR[L.hairColor] || HAIR_COLOR[0];
@@ -976,8 +983,8 @@
         if (jumpT != null && jumpT >= 0 && jumpT < 0.6) lift = Math.max(lift, Math.round(Math.sin(jumpT / 0.6 * Math.PI) * 8));     // Space: a jump
         const ufo = L.ride === 1;
         if (ufo) lift += 2 + Math.round(Math.sin(t * 3) * 0.8 + 0.4) + Math.round(o.hover || 0);       // the UFO: always floating a little
-        if (!o.noShadow) R(x - 4, y - 1, 9, 2, 'rgba(0,0,0,0.45)');                   // shadow stays on the floor
-        if (o.dash) {                                                   // Shift: a dash, with speed lines behind
+        if (!o.noShadow && !part) R(x - 4, y - 1, 9, 2, 'rgba(0,0,0,0.45)');                   // shadow stays on the floor
+        if (o.dash && !part) {                                                   // Shift: a dash, with speed lines behind
             const back = f > 0 ? -1 : 1;
             l.globalAlpha = 0.6;
             for (let i = 0; i < 3; i++) R(back > 0 ? x + 5 + i : x - 10 - i, y - 12 + i * 4, 6, 1, '#ffffff');
@@ -985,7 +992,9 @@
         }
         y -= lift;
         const sit = e === 'sit' || e === 'popcorn' || e === 'sip';      // (popcorn, sip: sitting watching FunpostTV)
-        if (L.back) backPiece(L.back, x, sit ? y + 1 : y, f, t, o.step === 0 || o.step === 1);
+        if (L.back && (!part || part === 'back')) backPiece(L.back, x, sit ? y + 1 : y, f, t, o.step === 0 || o.step === 1);
+        if (part === 'back') return y;
+        if (part === 'ride') { if (ufo) rideUfo(x, y, t, lift); return y; }
         if (sit) {
             R(x - 3 + (f > 0 ? 1 : -1), y - 3, 7, 2, pa);
             R(f > 0 ? x + 4 : x - 4, y - 3, 1, 2, '#15151c');
@@ -1007,7 +1016,9 @@
         const top = L.top || 0, SUIT = '#26262e';
         const body = top === 4 ? SUIT : sh[0], sleeve = top === 3 ? skin : body;
         R(x - 3, by, 7, 5, body); R(x - 3, by, 7, 1, top === 4 ? '#3a3a46' : sh[1]);
-        if (top === 1) { R(x - 3, by - 1, 7, 1, sh[1]); R(x - 1, by + 1, 1, 2, '#eeeeee'); R(x + 1, by + 1, 1, 2, '#eeeeee'); R(x - 2, by + 3, 5, 1, sh[1]); }
+        if (top === 1 && rear) R(x - 3, by - 1, 7, 1, sh[1]);
+        else if (rear && (top === 2 || top === 4)) { /* from behind: no shirt front, no tie */ }
+        else if (top === 1) { R(x - 3, by - 1, 7, 1, sh[1]); R(x - 1, by + 1, 1, 2, '#eeeeee'); R(x + 1, by + 1, 1, 2, '#eeeeee'); R(x - 2, by + 3, 5, 1, sh[1]); }
         else if (top === 2) { R(x - 1, by, 3, 5, '#e8e4f0'); R(x, by + 1, 1, 1, '#888'); R(x, by + 3, 1, 1, '#888'); }
         else if (top === 3) { R(x - 3, by, 1, 1, skin); R(x + 3, by, 1, 1, skin); }
         else if (top === 4) { R(x - 1, by, 3, 1, '#eeeeee'); R(x, by + 1, 1, 3, sh[1]); }
@@ -1070,7 +1081,11 @@
         const hy = by - 6 + (e === 'headbang' && Math.floor(t * 8) % 2 ? 2 : 0) + (e === 'dab' ? 1 : 0);
         if (e === 'egyptian') x += Math.floor(t * 3) % 2 ? 1 : -1;          // the head sliding side to side (everything from here up)
         R(x - 3, hy, 7, 6, mood === 'sick' ? '#a8d08a' : skin);
-        const ex = f > 0 ? [x, x + 2] : [x - 2, x];
+        if (o.out) o.out.hy = hy;
+        const ex = ahead ? [x - 1, x + 1] : f > 0 ? [x, x + 2] : [x - 2, x];
+        const mx = ahead ? x : f > 0 ? x : x - 1;
+        const lens = (c) => { if (ahead) { R(ex[0] - 1, hy + 2, 2, 2, c); R(ex[1], hy + 2, 2, 2, c); } else { R(ex[0] - 1, hy + 2, 3, 2, c); R(ex[1], hy + 2, 2, 2, c); } };
+        if (!rear) {
         // Eyes, by how they feel.
         if (e === 'sleep' || e === '_lie') { R(ex[0] - 1, hy + 3, 2, 1, '#111'); R(ex[1], hy + 3, 2, 1, '#111'); }
         else if (e === 'robot') { R(ex[0], hy + 2, 1, 1, '#111'); R(ex[1], hy + 2, 1, 1, '#111'); }
@@ -1081,7 +1096,7 @@
         else { R(ex[0], hy + 2, 1, 2, '#111'); R(ex[1], hy + 2, 1, 2, '#111'); }
         if (mood === 'angry') { R(ex[0] - 1, hy + 1, 2, 1, '#111'); R(ex[1], hy + 1, 2, 1, '#111'); }
         if (mood === 'cry' || mood === 'sad') { R(ex[0], hy + 4, 1, mood === 'cry' ? 2 : 1, '#6ab0ff'); if (mood === 'cry') R(ex[1], hy + 4, 1, 2, '#6ab0ff'); }
-        if (mood === 'cool') { R(x - 3, hy + 2, 7, 1, '#111'); R(ex[0] - 1, hy + 2, 3, 2, '#111'); R(ex[1], hy + 2, 2, 2, '#111'); }
+        if (mood === 'cool') { R(x - 3, hy + 2, 7, 1, '#111'); lens('#111'); }
         // Face: beard, moustache, blush or freckles (drawn before the mouth so it shows through).
         switch (L.face) {
             case 1: R(x - 3, hy + 3, 7, 3, hc); R(x - 2, hy + 6, 5, 1, hc); break;
@@ -1090,8 +1105,18 @@
             case 4: R(ex[0] - 1, hy + 4, 1, 1, '#a0603a'); R(ex[0] + 1, hy + 4, 1, 1, '#a0603a'); R(ex[1] + 1, hy + 4, 1, 1, '#a0603a'); break;
         }
         // Mouth: talking, or how they feel.
-        const mx = f > 0 ? x : x - 1;
-        if (o.talk && Math.floor(t * 8) % 2) R(mx, hy + 4, 2, 1, '#6b2a2a');
+        if (ahead) {                                                    // straight on: centred under the nose
+            const M = '#6b2a2a';
+            if (o.talk && Math.floor(t * 8) % 2) R(x - 1, hy + 4, 3, 1, M);
+            else if (mood === 'happy' || mood === 'love') { R(x - 1, hy + 4, 3, 1, M); R(x - 2, hy + 3, 1, 1, M); R(x + 2, hy + 3, 1, 1, M); }
+            else if (mood === 'sad' || mood === 'cry' || mood === 'sick') { R(x - 1, hy + 4, 3, 1, M); R(x - 2, hy + 5, 1, 1, M); R(x + 2, hy + 5, 1, 1, M); }
+            else if (mood === 'surprised') R(x, hy + 4, 1, 2, '#3a1414');
+            else if (mood === 'angry') R(x - 1, hy + 4, 3, 1, '#3a1414');
+            else if (mood === 'smug') { R(x - 1, hy + 4, 3, 1, M); R(x + 1, hy + 3, 1, 1, M); }
+            else if (mood === 'confused') { R(x - 1, hy + 4, 1, 1, M); R(x, hy + 5, 1, 1, M); R(x + 1, hy + 4, 1, 1, M); }
+            else R(x - 1, hy + 4, 3, 1, 'rgba(90,40,40,0.55)');
+        }
+        else if (o.talk && Math.floor(t * 8) % 2) R(mx, hy + 4, 2, 1, '#6b2a2a');
         else if (mood === 'happy' || mood === 'love') { R(mx - 1, hy + 4, 4, 1, '#6b2a2a'); R(mx - 1, hy + 3, 1, 1, '#6b2a2a'); R(mx + 2, hy + 3, 1, 1, '#6b2a2a'); }
         else if (mood === 'sad' || mood === 'cry' || mood === 'sick') { R(mx, hy + 4, 2, 1, '#6b2a2a'); R(mx - 1, hy + 5, 1, 1, '#6b2a2a'); R(mx + 2, hy + 5, 1, 1, '#6b2a2a'); }
         else if (mood === 'surprised') R(mx, hy + 4, 2, 2, '#3a1414');
@@ -1099,6 +1124,7 @@
         else if (mood === 'smug') { R(mx, hy + 4, 3, 1, '#6b2a2a'); R(mx + 2, hy + 3, 1, 1, '#6b2a2a'); }
         else if (mood === 'confused') { R(mx - 1, hy + 4, 1, 1, '#6b2a2a'); R(mx, hy + 5, 1, 1, '#6b2a2a'); R(mx + 1, hy + 4, 1, 1, '#6b2a2a'); }
         else R(mx, hy + 4, 2, 1, 'rgba(90,40,40,0.55)');
+        }
         // Hair.
         switch (L.hair) {
             case 1: R(x - 3, hy - 1, 7, 2, hc); R(f > 0 ? x - 3 : x + 3, hy + 1, 1, 2, hc); break;
@@ -1108,12 +1134,22 @@
             case 5: R(x - 1, hy - 3, 2, 3, hc); break;
             case 6: R(x - 3, hy - 1, 7, 2, hc); R(x - 1, hy - 4, 3, 3, hc); break;
         }
-        if (top === 1 && e !== 'headbang') { R(x - 4, hy + 1, 1, 5, sh[1]); R(x + 4, hy + 1, 1, 5, sh[1]); }   // the hood around the face
+        // From behind, the hair covers the back of the head (long hair down over the shoulders, a mohawk a strip down the middle).
+        if (rear) switch (L.hair) {
+            case 1: case 2: case 6: R(x - 3, hy - 1, 7, 6, hc); break;
+            case 3: R(x - 4, hy - 1, 9, 9, hc); break;
+            case 4: R(x - 4, hy - 1, 9, 6, hc); break;
+            case 5: R(x - 1, hy, 2, 5, hc); break;
+        }
+        if (top === 1 && e !== 'headbang') {                                    // the hood around the face (from behind, over the head)
+            if (rear) R(x - 4, hy + 1, 9, 5, sh[1]);
+            else { R(x - 4, hy + 1, 1, 5, sh[1]); R(x + 4, hy + 1, 1, 5, sh[1]); }
+        }
         // Extras.
-        switch (L.extra) {
-            case 1: R(x - 3, hy - 2, 7, 2, sh[1]); R(f > 0 ? x + 1 : x - 5, hy, 5, 1, sh[1]); break;
+        switch (rear && (L.extra === 3 || L.extra === 14) ? -1 : L.extra) {      // (from behind, no glasses or mask)
+            case 1: R(x - 3, hy - 2, 7, 2, sh[1]); if (ahead) R(x - 3, hy, 7, 1, sh[1]); else if (!rear) R(f > 0 ? x + 1 : x - 5, hy, 5, 1, sh[1]); break;
             case 2: R(x - 3, hy - 2, 7, 1, '#222'); R(x - 4, hy + 1, 1, 3, '#444'); R(x + 4, hy + 1, 1, 3, '#444'); break;
-            case 3: R(x - 3, hy + 2, 7, 1, '#111'); R(ex[0] - 1, hy + 2, 3, 2, '#111'); R(ex[1], hy + 2, 2, 2, '#111'); break;
+            case 3: R(x - 3, hy + 2, 7, 1, '#111'); lens('#111'); break;
             case 4: R(x - 2, hy - 3, 5, 2, '#f5c542'); R(x - 2, hy - 4, 1, 1, '#f5c542'); R(x, hy - 4, 1, 1, '#f5c542'); R(x + 2, hy - 4, 1, 1, '#f5c542'); break;
             case 5: R(x - 3, hy - 2, 7, 3, '#3b7dd8'); R(x - 3, hy, 7, 1, '#2a5aa0'); R(x, hy - 3, 1, 1, '#ffffff'); break;
             case 6: R(x + 1, hy - 2, 2, 2, '#ff4f9a'); R(x + 4, hy - 2, 2, 2, '#ff4f9a'); R(x + 3, hy - 1, 1, 1, '#c02a6a'); break;          // bow
@@ -1149,7 +1185,7 @@
                 R(x, hy - 2, 1, 1, '#ff2a2a'); break;
         }
         // Glowing eyes (666 nice points): white-hot, a golden glow round them, over anything on the face. Shut when asleep.
-        if (L.face === 5 && e !== 'sleep' && e !== '_lie') {
+        if (L.face === 5 && e !== 'sleep' && e !== '_lie' && !rear) {
             const p = 0.75 + 0.25 * Math.sin(t * 4);
             l.save(); l.globalCompositeOperation = 'lighter';
             for (const ey of ex) { l.globalAlpha = 0.5 * p; R(ey - 1, hy + 2, 1, 2, '#ffc020'); R(ey + 1, hy + 2, 1, 2, '#ffc020'); R(ey, hy + 1, 1, 1, '#ffc020'); R(ey, hy + 4, 1, 1, '#ffc020'); }
@@ -1157,7 +1193,7 @@
             for (const ey of ex) { R(ey, hy + 2, 1, 2, '#ffe680'); R(ey, hy + 2, 1, 1, '#ffffff'); }
         }
         if (e === 'dab') { const d = dabSide(t, f); R(d > 0 ? x - 4 : x + 1, hy + 2, 4, 1, sleeve); R(d > 0 ? x : x + 1, hy + 2, 1, 1, skin); }    // the elbow over the face
-        if (e === 'popcorn') {
+        if (e === 'popcorn' && !rear) {
             // A striped bucket in the lap; a hand to the mouth with a kernel, then chewing.
             const bx = f > 0 ? x + 2 : x - 5, up = snackUp(o);
             R(bx, by + 1, 4, 4, '#f2eee4'); R(bx, by + 1, 1, 4, '#d0302a'); R(bx + 2, by + 1, 1, 4, '#d0302a');
@@ -1165,7 +1201,7 @@
             if (up) { R(f > 0 ? x + 3 : x - 3, by - 2, 1, 3, sleeve); R(mx + (f > 0 ? 1 : 0), hy + 4, 1, 1, skin); R(mx + (f > 0 ? 0 : 1), hy + 4, 1, 1, '#fff2b0'); }
             else R(bx + 1, by, 1, 1, skin);
         }
-        if (e === 'sip') {
+        if (e === 'sip' && !rear) {
             // A bottle of water: up to the mouth, tipped, then back down in the hand.
             if (sipUp(o)) { R(f > 0 ? x + 3 : x - 3, by - 2, 1, 3, sleeve); R(f > 0 ? x + 2 : x - 5, hy + 2, 4, 2, '#bfe8ff'); R(f > 0 ? x + 1 : x - 1, hy + 3, 1, 1, '#3a8ad8'); R(f > 0 ? x + 3 : x - 4, hy + 2, 2, 1, '#e8f8ff'); }
             else { R(f > 0 ? x + 4 : x - 5, by + 1, 2, 4, '#bfe8ff'); R(f > 0 ? x + 4 : x - 5, by, 2, 1, '#3a8ad8'); R(f > 0 ? x + 4 : x - 5, by + 2, 1, 2, '#e8f8ff'); }
@@ -1186,7 +1222,7 @@
             R(x + 4, hy - 2 - Math.round(k * 6), 3, 1, '#ffffff'); R(x + 5, hy - 1 - Math.round(k * 6), 1, 1, '#ffffff'); R(x + 4, hy - Math.round(k * 6), 3, 1, '#ffffff');
             l.globalAlpha = 1;
         }
-        if (ufo) rideUfo(x, y, t, lift);
+        if (ufo && !part) rideUfo(x, y, t, lift);
         return hy - lift;                                              // where a bubble goes
     }
     /** Snacking: is the hand up at the mouth now? (Popcorn every 1.6 s, a sip every 2.4 s, from when they started.) */

@@ -87,7 +87,8 @@ station's chat, and it comes out of your character's mouth; Radioman runs the
 show from his desk. Up to 40 people at once (the host can change that).
 
 - **Walk**: click, WASD or the arrows, or a controller. **Space** jumps, **Shift**
-  dashes (hold it to sprint), **1–0** are the emotes (wave, dance, jump, sit,
+  dashes (hold it to sprint), **Q** and **E** turn you on the spot (↺ ↻; in 3D you face
+  whichever way you last walked or turned, and everyone sees it), **1–0** are the emotes (wave, dance, jump, sit,
   cheer, clap, point, spin, headbang, sleep — lying down); the robot, the worm, breakdance, the
   moonwalk, the dab, the 67 and walk like an Egyptian are buttons too, with no key until you give them one. **⌨** in the actions
   changes any key.
@@ -147,15 +148,18 @@ show from his desk. Up to 40 people at once (the host can change that).
 - The room fills the width beside the chat; **⛶** stretches it to fill all the
   space (again: back to its shape). **💬** shows or hides the chat, which you can
   move and resize.
-- **2D or 2.5D**: the same room can be drawn as a real space — the stage, speakers and
+- **2D, 2.5D or 3D**: the same room can be drawn as a real space — the stage, speakers and
   radio as solid things, the station floating in outer space (stars, a nebula, galaxies),
   club lights sweeping the dance floor, a mirror ball, sound waves rolling out of the
-  speakers, smoke on the stage when the show goes live. Everyone's in the same room
+  speakers, smoke on the stage when the show goes live. **3D** builds it all in blocks, today's
+  pixel art a block a pixel, lit for real: shadows, the club lamps lighting whoever they sweep
+  over, the mirror ball's specks, glowing tiles and neon. People are blocks too; wings open and
+  close behind them, capes blow out as they move, tails wag, and auras glow round them. Everyone's in the same room
   whichever way they see it: you walk, talk and play together. The camera is the
   station's: it shows the whole room, and now and then (when Dodgeball starts, or when
   the host points everyone at the stage) it moves for a few seconds, then comes back;
   you can walk the whole time. **Watch FunpostTV**: when it's on the stage, click its screen and
-  you take a seat in the front row (in 2D too). In 2.5D the view drops to your seat — the TV
+  you take a seat in the front row (in 2D too). In 2.5D and 3D the view drops to your seat — the TV
   almost fills it off air; on air, the TV on the left and Radioman on the right. Drag to look
   side to side, the wheel (or a pinch) to zoom. **🍿** and **💧**: popcorn and a sip of water, in your
   hands at the bottom of the screen, and everyone sees you snacking. Sitting down switches to the TV's
@@ -168,8 +172,9 @@ show from his desk. Up to 40 people at once (the host can change that).
   for everyone, in turn, with its sound in the room (📺 for the radio instead). Up to 10 minutes (the
   host can allow longer), 3 waiting each, no live streams; on air the host decides when they play.
   🎨 Look → **View**: *Auto* follows **Effects** (Simple:
-  2D; Mid and Advanced: 2.5D), or pick 2D or 2.5D yourself. It needs a graphics card
-  that can do WebGL (nearly all can); without one the room stays 2D.
+  2D; Mid: 2.5D; Advanced: 3D), or pick 2D, 2.5D or 3D yourself. 2.5D needs a graphics card
+  that can do WebGL (nearly all can; without it the room stays 2D), and 3D WebGL 2 (without
+  it, 3D is 2.5D).
 
 The host runs the room from the studio: open or closed, how many people, stage
 effects, whether listeners can set off 🔥 and 🎊, and kicking or banning someone.
@@ -257,7 +262,7 @@ keep it) and says so once. Pick any look that day to skip it, or switch
 
 **Effects** are off unless you ask: *Simple* has no animation at all (best for
 older computers), *Mid* adds a little motion, *Advanced* adds backdrops. Mid and
-Advanced also show blug.dj/jej in 2.5D (above).
+Advanced also show blug.dj/jej in 2.5D and 3D (above).
 **Text size**: Small, Normal, Large, Larger.
 
 The app is light on purpose: every window shares the radio's one process and

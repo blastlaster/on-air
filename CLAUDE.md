@@ -357,6 +357,7 @@ The rest is optional, and the app hides what a station doesn't send:
 | What | app → engine | engine → app |
 |---|---|---|
 | Feelings, jump/dash, away | `hall-mood {f}` · `hall-act {a}` | `hall-mood {h, f}` · `hall-act {h, a}` · `hall-afk {h, afk}` |
+| Which way you face (0–7, 0 the front of the room, each an eighth of a turn to your left; shown in 3D) | `hall-turn {d}` | `hall-turn {h, d}`, and `d` in a person |
 | Holding and giving (one emoji, or a station emote as `:name:`) | `hall-hold {o}` · `hall-give {to}` | `hall-hold {h, o}` · `hall-give {a, b, o, nice}` (`nice`: a nice point for the giver) |
 | Glowsticks and auras (`kind:colour`, e.g. `super:pink`) | `hall-glow {g}` · `hall-aura {a}` | `hall-glow {h, g}` · `hall-aura {h, a}` |
 | Hits (bonk, slap, snowball), opting out, dodging | `hall-hit {to, k}` · `hall-safe {on}` · `hall-tech` | `hall-hit {a, b, k}` · `hall-safe {h, s}` · `hall-tech {h, a}` |
