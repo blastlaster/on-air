@@ -338,11 +338,17 @@
 .hall.land .hall-bar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; flex-wrap: nowrap; pointer-events: none; background: linear-gradient(rgba(8, 6, 16, 0), rgba(8, 6, 16, 0.7));
     padding: 12px calc(var(--sr) + 6px) max(4px, env(safe-area-inset-bottom)) calc(var(--sl) + 6px); }
 .hall.land .hall-bar > * { pointer-events: auto; }
-.hall.land .hall-bar input { flex: 0 1 340px; min-width: 100px; background: rgba(0, 0, 0, 0.55); }
+.hall.land .hall-bar input { flex: 0 1 260px; min-width: 100px; background: rgba(0, 0, 0, 0.55); }
+.hall-chat-tog[hidden] { display: none; }
+.hall-chat-tog.on { background: rgba(255, 255, 255, 0.25); }
+/* Playing (air hockey, a race, the boss fight): only the game, its own buttons and the top bar. */
+.hall.land.gaming .hall-log, .hall.land.gaming .hall-acts, .hall.land.gaming .hall-bar, .hall.land.gaming .hall-emoji { display: none; }
+.hall.land .hall-hk.hk-race { right: auto; left: calc(var(--sl, 0px) + 6px); }
+.hall.land:not(.gaming) .hall-db { bottom: calc(var(--bar-h, 44px) + 6px); }
 .hall-acts-tog[hidden], .hall-acts.side[hidden] { display: none; }
 .hall-acts-tog.on { background: rgba(255, 255, 255, 0.25); }
 .hall.land .hall-acts.side { scrollbar-width: none; background: rgba(0, 0, 0, 0.45); }
-.hall.land .hall-log { background: rgba(0, 0, 0, 0.5); }
+.hall.land .hall-log { background: rgba(0, 0, 0, 0.42); }
 .hall-page.hall-landscape .hall-page-top { position: absolute; z-index: 20; top: max(4px, env(safe-area-inset-top)); right: max(4px, env(safe-area-inset-right)); max-width: calc(100% - 8px);
     gap: 4px; padding: 3px 4px; border-radius: 10px; background: rgba(20, 10, 40, 0.6); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); }
 .hall-page.hall-landscape .hall-page-top .hp-title, .hall-page.hall-landscape .hall-page-top .hn { display: none; }

@@ -168,7 +168,7 @@
             '<button type="button" data-chatsize="1" title="Bigger">+</button></div><ol class="hall-lines"></ol></div>' +
             '<div class="hall-pop" hidden></div><div class="hall-rps" hidden></div><div class="hall-duel" hidden></div><div class="hall-db" hidden></div><div class="hall-db hall-kart" hidden></div><div class="hall-db hall-kart hall-hk" hidden></div><div class="hall-kkeys" hidden></div><div class="hall-gm" hidden></div><div class="hall-msg" hidden></div></div>' +
             '<form class="hall-bar"><input maxlength="400" placeholder="Say something… (Enter)" autocomplete="off">' +
-            '<button class="btn go">Say</button><button type="button" class="btn hall-acts-tog" title="Show or hide the actions" hidden>☰</button><div class="hall-acts"></div></form>' +
+            '<button class="btn go">Say</button><button type="button" class="btn hall-chat-tog" title="Show or hide the chat" hidden>💬</button><button type="button" class="btn hall-acts-tog" title="Show or hide the actions" hidden>☰</button><div class="hall-acts"></div></form>' +
             '<div class="hall-emoji" hidden></div><div class="hall-games" hidden></div><div class="hall-look" hidden></div><div class="hall-dpad" hidden></div></div>';
         const stage = $('.hall-stage', box), cv = $('canvas', box), ctx = cv.getContext('2d');
         const popEl = $('.hall-pop', box), rpsEl = $('.hall-rps', box), duelEl = $('.hall-duel', box), padEl = $('.hall-dpad', box), emojiEl = $('.hall-emoji', box);
@@ -779,7 +779,7 @@
 
         /* ---------- chat: bubbles, and the whole conversation in a panel ---------- */
         // Everything said on the station (the app's Chat window too, and the show), kept while you're here.
-        let chatOn = true;
+        let chatOn = true, wasGaming = false;
         try { chatOn = localStorage.getItem('ltl.hallChat') !== '0'; } catch { /* default */ }
         logBox.hidden = !chatOn;
         /* Where the chat sits and how big: beside the room (right or left), or over the
@@ -798,9 +798,10 @@
         const landQ = window.matchMedia ? window.matchMedia('(orientation: landscape) and (max-height: 500px)') : null;
         const isLand = () => !!(landQ && landQ.matches && box.closest('.hall-page'));
         if (landQ) { const onLand = () => layoutChat(); if (landQ.addEventListener) { landQ.addEventListener('change', onLand); offs.push(() => landQ.removeEventListener('change', onLand)); } }
-        let actsTucked = false;
-        try { actsTucked = localStorage.getItem('ltl.hallLandActs') === '0'; } catch { /* the usual */ }
-        const actsTog = $('.hall-acts-tog', bar);
+        let actsTucked = true;                                       // (tucked away until you open them: the room first)
+        try { actsTucked = localStorage.getItem('ltl.hallLandActs') !== '1'; } catch { /* the usual */ }
+        const actsTog = $('.hall-acts-tog', bar), chatTog = $('.hall-chat-tog', bar);
+        chatTog.addEventListener('click', () => toggleChat());
         actsTog.addEventListener('click', () => {
             actsTucked = !actsTucked;
             try { localStorage.setItem('ltl.hallLandActs', actsTucked ? '0' : '1'); } catch { /* full */ }
@@ -830,13 +831,14 @@
             actsEl.style[actSide] = edge(actSide); actsEl.style[chatSide] = '';
             actsEl.style.maxHeight = Math.max(60, sh - top - barH - 8) + 'px';
             actsTog.hidden = false; actsTog.classList.toggle('on', !actsTucked);
+            chatTog.hidden = false; chatTog.classList.toggle('on', !logBox.hidden);
         }
         function layoutChat() {
             const [w, h] = CHAT_DIM[chatSize], sw = stage.clientWidth, land = isLand();
             stage.parentNode.classList.toggle('land', land);
             logBox.style.bottom = logBox.style.left = logBox.style.right = '';
             if (land) return layoutLand(w, h);
-            actsEl.hidden = false; actsTog.hidden = true; actsEl.style.top = actsEl.style.maxHeight = '';
+            actsEl.hidden = false; actsTog.hidden = chatTog.hidden = true; actsEl.style.top = actsEl.style.maxHeight = '';
             // Beside the room only when there's still room for the room; otherwise over the floor.
             // Beside the room when the room still fits nearly as big as the height allows (a short, wide screen: a phone on its side).
             const docked = !logBox.hidden && (chatPos === 'right' || chatPos === 'left') && sw - w - 6 >= Math.min(480, stage.clientHeight * A.W / A.H * 0.9);
@@ -4942,6 +4944,10 @@
             last = ms;
             step(dt);
             const room25 = !kartView() && !hkView() && !rmOn() && want25();   // the full-screen games draw as they always have
+            // A full-screen game on a phone on its side: the chat, the actions and the bar out of the way (your end of the
+            // air hockey table is on the left, just where they are).
+            const gaming = kartView() || hkView() || rmOn();
+            if (gaming !== wasGaming) { wasGaming = gaming; stage.parentNode.classList.toggle('gaming', gaming); }
             if (room25 !== r25) { r25 = room25; fit(); paintWatch(); }
             if (watch && (rmOn() || kartView() || hkView())) stopWatch();       // a game takes over the screen: you're up
             if (rmOn() || kartView() || hkView()) tvEl.classList.add('tv-off');  // (FunpostTV's picture isn't left floating over it; it plays on)
