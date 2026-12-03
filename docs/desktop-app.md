@@ -87,7 +87,7 @@ station's chat, and it comes out of your character's mouth; Radioman runs the
 show from his desk. Up to 40 people at once (the host can change that).
 
 - **Walk**: click, WASD or the arrows, or a controller. **Space** jumps, **Shift**
-  dashes (hold it to sprint), **Q** and **E** turn you on the spot (↺ ↻; in 3D you face
+  dashes (hold it to sprint), **Q** and **E** turn you on the spot (in 3D you face
   whichever way you last walked or turned, and everyone sees it), **1–0** are the emotes (wave, dance, jump, sit,
   cheer, clap, point, spin, headbang, sleep — lying down); the robot, the worm, breakdance, the
   moonwalk, the dab, the 67 and walk like an Egyptian are buttons too, with no key until you give them one. **⌨** in the actions

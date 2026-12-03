@@ -214,9 +214,10 @@
         let viewPref = 'auto', v25 = null, v25Kind = '', v25Loading = false, v25Failed = false, v3Failed = false, r25 = false;
         try { viewPref = localStorage.getItem('ltl.hallView') || 'auto'; } catch { /* default */ }
         const fxLevel = () => { const c = document.body.classList; return c.contains('fx-adv') ? 'advanced' : c.contains('fx-mid') ? 'mid' : 'simple'; };
+        const onSite = () => !!box.closest('.hall-page');           // the FunpostFM page: no Effects setting there, so Auto is 3D
         const v25Offered = () => true;
         const viewWanted = () => {
-            const v = viewPref === 'auto' ? ({ simple: '2d', mid: '25d', advanced: '3d' })[fxLevel()] : viewPref;
+            const v = viewPref === 'auto' ? (onSite() ? '3d' : ({ simple: '2d', mid: '25d', advanced: '3d' })[fxLevel()]) : viewPref;
             return v === '3d' && v3Failed ? '25d' : v;
         };
         const is3d = () => r25 && v25Kind === '3d';
@@ -4445,8 +4446,8 @@
             ...EMOTES.map(([id, icon, name]) => ({ id: 'e:' + id, icon, name, run: () => emote(id) })),
             { id: 'jump', icon: '⏫', name: 'Jump', run: () => act('jump') },
             { id: 'dash', icon: '💨', name: 'Dash (hold to sprint)', run: () => act('dash') },
-            { id: 'turn:l', icon: '↺', name: 'Turn to your left (3D shows which way you face)', run: () => turn(1) },
-            { id: 'turn:r', icon: '↻', name: 'Turn to your right (3D shows which way you face)', run: () => turn(-1) },
+            { id: 'turn:l', icon: '↺', name: 'Turn to your left (3D shows which way you face)', run: () => turn(1), keyOnly: true },     // (Q and E: no buttons)
+            { id: 'turn:r', icon: '↻', name: 'Turn to your right (3D shows which way you face)', run: () => turn(-1), keyOnly: true },
             ...HITS.map(([k, icon, name]) => ({ id: 'duel:' + k, icon, name: name + ' your opponent', duel: true, run: () => duelHit(k) })),
             ...BURSTS.map(([k, icon, name]) => ({ id: 'burst:' + k, icon, name, run: () => burst(k) })),
             { id: 'emoji', icon: '😀', name: 'Emoji, things to hold, feelings and glowsticks', run: () => toggleEmoji() },
@@ -4477,7 +4478,7 @@
         const actsEl = $('.hall-acts', box);
         function paintActs() {
             const fighting = !!duelOf(me);
-            actsEl.innerHTML = ACTIONS.filter(a => !a.duel || (fighting && !touch)).map(a => {         // on a phone they're the big buttons
+            actsEl.innerHTML = ACTIONS.filter(a => !a.keyOnly && (!a.duel || (fighting && !touch))).map(a => {         // on a phone they're the big buttons
                 const k = keymap[a.id];
                 return '<button type="button" class="btn' + (a.id === 'stretch' && stretch ? ' on' : '') + '" data-act="' + a.id + '" title="' + esc(a.name) + (k ? ' (' + esc(keyName(k)) + ')' : '') + '">' + a.icon +
                     (k || editingKeys ? '<kbd>' + (waitKey === a.id ? '…' : k ? esc(keyShort(k)) : '+') + '</kbd>' : '') + '</button>';
@@ -5232,7 +5233,7 @@
                     '<button type="button" class="hl-sw hl-nc" data-nc="' + c + '" title="' + (c || 'The usual') + '" style="background:' + (c || '#2a2438') + '">' + (c ? '' : '✕') + '</button>').join('') + '</div></div>' +
                 sec('Options') +
                 (v25Offered() ? '<div class="hl-row"><span>View</span><select data-view>' +
-                    [['auto', 'Auto (Effects ' + ({ simple: 'Simple: 2D', mid: 'Mid: 2.5D', advanced: 'Advanced: 3D' })[fxLevel()] + ')'], ['2d', '2D'], ['25d', '2.5D'], ['3d', '3D']].map(([v, n]) =>
+                    [['auto', onSite() ? 'Auto (3D)' : 'Auto (Effects ' + ({ simple: 'Simple: 2D', mid: 'Mid: 2.5D', advanced: 'Advanced: 3D' })[fxLevel()] + ')'], ['2d', '2D'], ['25d', '2.5D'], ['3d', '3D']].map(([v, n]) =>
                         '<option value="' + v + '"' + (viewPref === v ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></div>' : '') +
                 '<div class="hl-row"><span>This panel</span><label class="hl-auto"><input type="checkbox" data-lookauto' + (lookAuto ? ' checked' : '') + '> Close it when I click the room or walk</label></div>' +
                 '<div class="hl-row"><span>Fun</span><label class="hl-safe"><input type="checkbox" data-safe' + (safe ? '' : ' checked') + '> Bonks, fish slaps and snowballs ' +
