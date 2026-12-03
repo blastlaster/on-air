@@ -302,7 +302,7 @@
             if (key !== lastTabs) {
                 lastTabs = key;
                 UI.donate.close();
-                nav.innerHTML = els.map(el => (el.id === evAt ? UI.events.button() : '') + '<button type="button" data-el=""' + el.id + '" title="' + esc(el.about || label(el)) + '"><span class="e">' + (ICON[el.id] || el.icon) + '</span><span class="l">' + esc(label(el)) + '</span>' +
+                nav.innerHTML = els.map(el => (el.id === evAt ? UI.events.button() : '') + '<button type="button" data-el="' + el.id + '" title="' + esc(el.about || label(el)) + '"><span class="e">' + (ICON[el.id] || el.icon) + '</span><span class="l">' + esc(label(el)) + '</span>' +
                     (el.nsfw ? '<span class="nsfw-tag">NSFW</span>' : '') + '</button>' + (el.id === 'links' && give.length ? UI.donate.button() : '')).join('');
             }
             for (const b of nav.children) {
