@@ -168,7 +168,7 @@
             '<button type="button" data-chatsize="1" title="Bigger">+</button></div><ol class="hall-lines"></ol></div>' +
             '<div class="hall-pop" hidden></div><div class="hall-rps" hidden></div><div class="hall-duel" hidden></div><div class="hall-db" hidden></div><div class="hall-db hall-kart" hidden></div><div class="hall-db hall-kart hall-hk" hidden></div><div class="hall-kkeys" hidden></div><div class="hall-gm" hidden></div><div class="hall-msg" hidden></div></div>' +
             '<form class="hall-bar"><input maxlength="400" placeholder="Say something… (Enter)" autocomplete="off">' +
-            '<button class="btn go">Say</button><div class="hall-acts"></div></form>' +
+            '<button class="btn go">Say</button><button type="button" class="btn hall-acts-tog" title="Show or hide the actions" hidden>☰</button><div class="hall-acts"></div></form>' +
             '<div class="hall-emoji" hidden></div><div class="hall-games" hidden></div><div class="hall-look" hidden></div><div class="hall-dpad" hidden></div></div>';
         const stage = $('.hall-stage', box), cv = $('canvas', box), ctx = cv.getContext('2d');
         const popEl = $('.hall-pop', box), rpsEl = $('.hall-rps', box), duelEl = $('.hall-duel', box), padEl = $('.hall-dpad', box), emojiEl = $('.hall-emoji', box);
@@ -791,8 +791,52 @@
         try { chatPos = localStorage.getItem('ltl.hallChatPos') || chatPos; chatSize = localStorage.getItem('ltl.hallChatSize') || chatSize; } catch { /* defaults */ }
         if (!CHAT_POS.includes(chatPos)) chatPos = 'right';
         if (!CHAT_SIZES.includes(chatSize)) chatSize = 'm';
+        /* A phone on its side, on the FunpostFM page (listen.js marks the page .hall-landscape and takes the whole screen):
+           the room fills it and everything goes over it — the top bar a small strip in the corner (hall.css), the chat
+           floating on its side, the actions a scrolling column on the other side (☰ in the bar tucks them away), the bar
+           a see-through strip along the bottom. */
+        const landQ = window.matchMedia ? window.matchMedia('(orientation: landscape) and (max-height: 500px)') : null;
+        const isLand = () => !!(landQ && landQ.matches && box.closest('.hall-page'));
+        if (landQ) { const onLand = () => layoutChat(); if (landQ.addEventListener) { landQ.addEventListener('change', onLand); offs.push(() => landQ.removeEventListener('change', onLand)); } }
+        let actsTucked = false;
+        try { actsTucked = localStorage.getItem('ltl.hallLandActs') === '0'; } catch { /* the usual */ }
+        const actsTog = $('.hall-acts-tog', bar);
+        actsTog.addEventListener('click', () => {
+            actsTucked = !actsTucked;
+            try { localStorage.setItem('ltl.hallLandActs', actsTucked ? '0' : '1'); } catch { /* full */ }
+            layoutChat();
+        });
+        function layoutLand(w, h) {
+            const sw = stage.clientWidth, sh = stage.clientHeight;
+            const chatSide = chatPos === 'left' || chatPos === 'floatL' ? 'left' : 'right', actSide = chatSide === 'left' ? 'right' : 'left';
+            const edge = (s) => 'calc(var(--s' + s[0] + ', 0px) + 6px)';
+            const pageTop = box.parentNode && box.parentNode.querySelector('.hall-page-top');
+            const topH = pageTop ? pageTop.offsetHeight + 10 : 6, barH = bar.offsetHeight;     // (the top bar floats in the top right corner)
+            stage.style.paddingLeft = stage.style.paddingRight = stage.style.paddingBottom = '';
+            // The chat: floating at the bottom of its side, above the bar, below the top bar.
+            logBox.classList.remove('docked', 'below'); logBox.classList.add('floating');
+            logBox.classList.toggle('at-left', chatSide === 'left'); logBox.classList.toggle('at-right', chatSide === 'right');
+            logBox.style.height = '';
+            logBox.style.width = Math.min(w, Math.round(sw * 0.4)) + 'px';
+            logBox.style.bottom = (barH + 6) + 'px';
+            logBox.style[chatSide] = edge(chatSide); logBox.style[actSide] = '';
+            logBox.style.maxHeight = Math.max(80, Math.min(Math.round(sh * h / 100 * 1.5), sh - (chatSide === 'right' ? topH : 6) - barH - 12)) + 'px';
+            // The actions: a column on the other side, scrolling if they don't all fit.
+            if (actsEl.parentNode !== stage) stage.appendChild(actsEl);
+            actsEl.classList.add('side', 'no-side');
+            actsEl.hidden = actsTucked;
+            const top = actSide === 'right' ? topH : 6;
+            actsEl.style.top = top + 'px';
+            actsEl.style[actSide] = edge(actSide); actsEl.style[chatSide] = '';
+            actsEl.style.maxHeight = Math.max(60, sh - top - barH - 8) + 'px';
+            actsTog.hidden = false; actsTog.classList.toggle('on', !actsTucked);
+        }
         function layoutChat() {
-            const [w, h] = CHAT_DIM[chatSize], sw = stage.clientWidth;
+            const [w, h] = CHAT_DIM[chatSize], sw = stage.clientWidth, land = isLand();
+            stage.parentNode.classList.toggle('land', land);
+            logBox.style.bottom = logBox.style.left = logBox.style.right = '';
+            if (land) return layoutLand(w, h);
+            actsEl.hidden = false; actsTog.hidden = true; actsEl.style.top = actsEl.style.maxHeight = '';
             // Beside the room only when there's still room for the room; otherwise over the floor.
             // Beside the room when the room still fits nearly as big as the height allows (a short, wide screen: a phone on its side).
             const docked = !logBox.hidden && (chatPos === 'right' || chatPos === 'left') && sw - w - 6 >= Math.min(480, stage.clientHeight * A.W / A.H * 0.9);
@@ -818,13 +862,17 @@
             logBox.classList.toggle('at-right', side === 'right');
             logBox.style.width = (docked ? w : Math.min(w + 80, Math.round(sw * 0.6))) + 'px';
             logBox.style.maxHeight = docked ? '' : h + '%';
+            if (!docked && sideActs) logBox.style[side] = (aw + 6) + 'px';      // floating on the actions' side: beside them, not under them
             stage.style.paddingLeft = side === 'left' && (chatW || aw) ? (chatW + aw) + 'px' : '';
             stage.style.paddingRight = side === 'right' && (chatW || aw) ? (chatW + aw) + 'px' : '';
         }
         $('.hall-log-top', logBox).addEventListener('click', (e) => {
             const mv = e.target.closest('[data-chatmove]'), sz = e.target.closest('[data-chatsize]');
             if (!mv && !sz) return;
-            if (mv) { chatPos = CHAT_POS[(CHAT_POS.indexOf(chatPos) + 1) % CHAT_POS.length]; U.toast(CHAT_POS_NAMES[chatPos]); }
+            if (mv && isLand()) {                                    // on its side the chat always floats: just the other side (the same kind of place)
+                chatPos = { right: 'left', left: 'right', floatL: 'floatR', floatR: 'floatL' }[chatPos] || 'left';
+                U.toast(chatPos === 'left' || chatPos === 'floatL' ? 'Chat on the left' : 'Chat on the right');
+            } else if (mv) { chatPos = CHAT_POS[(CHAT_POS.indexOf(chatPos) + 1) % CHAT_POS.length]; U.toast(CHAT_POS_NAMES[chatPos]); }
             if (sz) chatSize = CHAT_SIZES[Math.max(0, Math.min(2, CHAT_SIZES.indexOf(chatSize) + Number(sz.dataset.chatsize)))];
             try { localStorage.setItem('ltl.hallChatPos', chatPos); localStorage.setItem('ltl.hallChatSize', chatSize); } catch { /* full */ }
             layoutChat();
