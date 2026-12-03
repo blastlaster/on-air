@@ -295,7 +295,7 @@
        (station.events), behind a tab just left of Links. [s4s] threads open on the board. */
     const S4S = /^https?:\/\/(boards\.)?(4chan|4channel)\.org\/s4s\//i;
     const events = {
-        button: () => '<button type="button" class="ev-tab" data-ev title="Projects and threads the hosts are following" aria-expanded="false"><span class="e">📰</span><span class="l">Events</span></button>',
+        button: () => '<button type="button" class="ev-tab" data-ev title="Projects and threads the hosts are following" aria-expanded="false"><span class="e">📰</span><span class="l">Pls Sticky</span></button>',
         /** `hasBoard`: the station has an [s4s] board for the app to open threads on. */
         toggle(btn, list, hasBoard) {
             let m = document.querySelector('body > .dn-menu');
