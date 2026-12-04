@@ -31,6 +31,7 @@ contextBridge.exposeInMainWorld('onairApp', {
     iface: (req) => ipcRenderer.invoke('iface-req', req),
     ifaceToken: (server, token, station) => ipcRenderer.invoke('iface-token', server, token, station),
     boardGoto: (url) => ipcRenderer.send('board-goto', url),
+    vocaroo: () => ipcRenderer.invoke('vocaroo'),               // 🎤 record or upload one; its link, or '' if they closed it
     onBoardBlocked: listen('board-blocked'),
     boardClip: (anyLink) => ipcRenderer.invoke('board-clip', !!anyLink),
     boardPosts: () => ipcRenderer.invoke('board-posts'),

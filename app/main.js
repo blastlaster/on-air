@@ -1455,6 +1455,45 @@ function greenHidden() {
     for (const [id, at] of Object.entries(g.hid)) if (Date.now() - at > HIDE_KEEP) delete g.hid[id];
     return g;
 }
+/* ---------- 🎤 Vocaroo: record or upload on Vocaroo's own page, in a small window; once it's saved
+   (Vocaroo moves to vocaroo.com/<id>), its link goes back to the reply box that asked. ---------- */
+const VOC_ID = /^https:\/\/vocaroo\.com\/([A-Za-z0-9]{8,16})\/?(?:[?#].*)?$/;
+const VOC_NOT = /^(upload|embed|about|terms|privacy|login|signup|account|settings|music)$/i;
+const vocSite = (u) => { try { const h = new URL(u).hostname; return h === 'vocaroo.com' || h.endsWith('.vocaroo.com'); } catch { return false; } };
+let vocWin = null, vocDone = null;
+function vocaroo(near) {
+    return new Promise((resolve) => {
+        if (vocDone) vocDone('');                                   // an earlier ask: it gets nothing, this one gets the link
+        vocDone = resolve;
+        if (vocWin && !vocWin.isDestroyed()) { vocWin.show(); vocWin.focus(); return; }
+        const b = near && !near.isDestroyed() ? near.getBounds() : null;
+        vocWin = new BrowserWindow({ width: 520, height: 680, title: 'Vocaroo: record or upload', icon: iconPath(station()), autoHideMenuBar: true,
+            ...(b ? { x: Math.round(b.x + (b.width - 520) / 2), y: Math.round(b.y + Math.max(0, (b.height - 680) / 2)) } : {}),
+            webPreferences: { partition: 'persist:vocaroo', sandbox: true, contextIsolation: true, nodeIntegration: false } });
+        const wc = vocWin.webContents, ses = wc.session;
+        // The microphone (sound only) and its Copy button, for Vocaroo; nothing else, for anyone.
+        ses.setPermissionRequestHandler((x, perm, cb, d) => cb(vocSite(d.requestingUrl || x.getURL()) && (perm === 'clipboard-sanitized-write' || (perm === 'media' && (d.mediaTypes || ['audio']).every(t => t === 'audio')))));
+        ses.setPermissionCheckHandler((x, perm, origin) => vocSite(origin) && (perm === 'media' || perm === 'clipboard-sanitized-write'));
+        wc.setWindowOpenHandler(({ url }) => { if (/^https?:/i.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+        wc.on('will-navigate', (e, url) => { if (!vocSite(url)) { e.preventDefault(); if (/^https?:/i.test(url)) shell.openExternal(url); } });
+        const look = (e, url) => {
+            const m = VOC_ID.exec(url || '');
+            if (!m || VOC_NOT.test(m[1]) || !vocDone) return;
+            const done = vocDone; vocDone = null;
+            if (process.env.ONAIR_SMOKE) console.log('[vocaroo]', 'https://voca.ro/' + m[1]);
+            done('https://voca.ro/' + m[1]);
+            setTimeout(() => { if (vocWin && !vocWin.isDestroyed()) vocWin.close(); }, 1200);
+        };
+        wc.on('did-navigate', look);
+        wc.on('did-navigate-in-page', look);
+        vocWin.on('closed', () => { vocWin = null; if (vocDone) { const d = vocDone; vocDone = null; d(''); } });
+        if (process.env.ONAIR_SMOKE && process.env.ONAIR_SMOKE_VOC_JS) wc.once('did-finish-load', () => wc.executeJavaScript(process.env.ONAIR_SMOKE_VOC_JS).catch(() => {}));
+        vocWin.loadURL('https://vocaroo.com/');
+    });
+}
+ipcMain.handle('board-vocaroo', (e) => (fromBoardView(e) ? vocaroo(boardHost || win) : ''));
+handle('vocaroo', (e) => (who(e) === 'interface' ? vocaroo(BrowserWindow.fromWebContents(e.sender)) : ''));
+
 ipcMain.handle('board-green', async (e) => {
     if (!fromBoardView(e) || !boardOf(e.sender.getURL()) || boardOf(e.sender.getURL()) !== boardOf(boardHome)) return null;
     const g = greenHidden();

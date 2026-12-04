@@ -384,8 +384,34 @@ if (/(^|\.)4chan(nel)?\.org$/i.test(location.hostname)) {
         (close ? close : a).after(box);
         a.__box = box; a.textContent = 'Remove';
     }, true);
+    // 🎤 Vocaroo by every reply box (4chan's form, its Quick Reply, a script's): record or upload in a small
+    // window, and the link lands in the box where the cursor was.
+    function recButtons(root) {
+        for (const ta of root.querySelectorAll ? root.querySelectorAll('textarea[name="com"]:not([data-oa-rec])') : []) {
+            ta.dataset.oaRec = '1';
+            const b = document.createElement('button');
+            b.type = 'button'; b.className = 'oa-rec'; b.textContent = '🎤 Vocaroo';
+            b.title = 'Record or upload a Vocaroo; its link goes into your post';
+            b.style.cssText = 'display:block;margin:2px 0;font-size:11px;cursor:pointer;';
+            b.onclick = async () => {
+                b.disabled = true; b.textContent = '🎤 Recording…';
+                const at = [ta.selectionStart, ta.selectionEnd];
+                const url = await ipcRenderer.invoke('board-vocaroo').catch(() => '');
+                b.disabled = false; b.textContent = '🎤 Vocaroo';
+                if (!url) return;
+                const v = ta.value, i = Math.min(at[0], v.length), j = Math.min(at[1], v.length);
+                const before = v.slice(0, i), add = (before && !/\s$/.test(before) ? ' ' : '') + url + ' ';
+                ta.value = before + add + v.slice(j);
+                ta.focus(); ta.selectionStart = ta.selectionEnd = i + add.length;
+                ta.dispatchEvent(new Event('input', { bubbles: true }));
+            };
+            ta.after(b);
+        }
+    }
     const start = () => {
         scan(document);
+        recButtons(document);
+        new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) recButtons(n.matches && n.matches('textarea') ? n.parentNode : n); }).observe(document.body, { childList: true, subtree: true });
         // New posts, and posts a script redrew: look again at just those.
         new MutationObserver((ms) => {
             const todo = new Set();

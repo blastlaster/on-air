@@ -124,6 +124,7 @@ ONAIR_SMOKE=20000 ONAIR_USERDATA=./tmp-userdata ONAIR_STATION=esfores.neocities.
 | `ONAIR_SMOKE_OPEN=chat,albums` | Open windows (`ONAIR_SMOKE_OPEN_AT` = when). |
 | `ONAIR_SMOKE_SHOT=dir` | A picture of each window (`ONAIR_SMOKE_SHOT_AT`), plus `board-view.png`. |
 | `ONAIR_SMOKE_CHECK=js` | Run JS in every window and print the result (`ONAIR_SMOKE_CHECK_AT`). |
+| `ONAIR_SMOKE_VOC_JS=js` | Run JS in the 🎤 Vocaroo window once it loads (e.g. `history.pushState({}, "", "/abcdEFGH1234")` to act out a saved recording); prints `[vocaroo] <link>`. |
 | `ONAIR_SMOKE_BOARD_JS=js` | Run JS in the board's view (`ONAIR_SMOKE_BOARD_AT`). |
 | `ONAIR_SMOKE_FRAMES_JS=js` | Run JS in every window's frames — the TV's YouTube player, say — every `ONAIR_SMOKE_FRAMES_EVERY` ms. |
 | `ONAIR_SMOKE_BUSY=ms` | Keep the main process busy that long every second. |
