@@ -374,7 +374,7 @@ if (/(^|\.)4chan(nel)?\.org$/i.test(location.hostname)) {
         if (a.__box) { a.__box.remove(); a.__box = null; a.textContent = 'Embed'; return; }
         const box = document.createElement('div');
         box.className = 'oa-vocbox';
-        box.style.cssText = 'width:300px;max-width:100%;height:60px;margin:4px 0;';
+        box.style.cssText = 'display:flow-root;width:300px;max-width:100%;height:60px;margin:4px 0;';     // beside the post's picture, not under it
         const f = document.createElement('iframe');
         f.src = 'https://vocaroo.com/embed/' + encodeURIComponent(a.dataset.voc) + '?autoplay=0';
         f.allow = 'autoplay';
