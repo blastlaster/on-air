@@ -333,6 +333,73 @@ if (/(^|\.)4chan(nel)?\.org$/i.test(location.hostname)) {
 
 // ▲ / ▼ in the bottom-right corner of the board's pages (index, catalog, threads), like the Interface's:
 // to the top or the bottom of the page from anywhere. Only while the page is long enough to need it.
+// Vocaroo: an [Embed] after every vocaroo.com/… or voca.ro/… in a post (linked or not, with or
+// without https://), as 4chan's own beside a YouTube link; it opens Vocaroo's player in the post.
+(function vocaroo() {
+    if (!/^boards\.4chan(nel)?\.org$/i.test(location.hostname)) return;
+    const RE = /(?<![\w./-])(?:https?:\/\/)?(?:www\.)?(?:vocaroo\.com\/(?:i\/)?|voca\.ro\/)([A-Za-z0-9]{6,16})\b/g;
+    const NOT = /^(upload|embed|about|terms|privacy|login|signup|account|settings|music)$/i;
+    function button(id) {
+        const f = document.createDocumentFragment(), a = document.createElement('a');
+        a.className = 'oa-voc'; a.dataset.voc = id; a.textContent = 'Embed'; a.href = 'javascript:;';
+        f.append(' [', a, ']');
+        return f;
+    }
+    // Already has its button: " [" and our link straight after.
+    const done = (node) => { const x = node.nextSibling; return !!(x && x.nodeType === 3 && x.data === ' [' && x.nextSibling && x.nextSibling.classList && x.nextSibling.classList.contains('oa-voc')); };
+    function scanMsg(msg) {
+        const w = document.createTreeWalker(msg, NodeFilter.SHOW_TEXT), texts = [];
+        for (let n; (n = w.nextNode());) if (/voca(roo\.com|\.ro)\//i.test(n.data) && !n.parentNode.closest('.oa-voc, .oa-vocbox')) texts.push(n);
+        for (const n of texts) {
+            const link = n.parentNode.closest('a');
+            if (link) {                                         // already a link (4chan's or a script's): after it
+                RE.lastIndex = 0; const m = RE.exec(link.textContent);
+                if (m && !NOT.test(m[1]) && !done(link)) link.after(button(m[1]));
+                continue;
+            }
+            const found = [...n.data.matchAll(RE)].filter(m => !NOT.test(m[1]));
+            for (let k = found.length - 1; k >= 0; k--) {       // from the end, so earlier offsets stay right
+                const end = found[k].index + found[k][0].length;
+                if (end === n.data.length && done(n)) continue;
+                const rest = n.splitText(end);
+                rest.parentNode.insertBefore(button(found[k][1]), rest);
+            }
+        }
+    }
+    const scan = (root) => { if (root.matches && root.matches('.postMessage')) scanMsg(root); for (const m of root.querySelectorAll ? root.querySelectorAll('.postMessage') : []) scanMsg(m); };
+    document.addEventListener('click', (e) => {
+        const a = e.target.closest && e.target.closest('a.oa-voc');
+        if (!a) return;
+        e.preventDefault(); e.stopPropagation();
+        if (a.__box) { a.__box.remove(); a.__box = null; a.textContent = 'Embed'; return; }
+        const box = document.createElement('div');
+        box.className = 'oa-vocbox';
+        box.style.cssText = 'width:300px;max-width:100%;height:60px;margin:4px 0;';
+        const f = document.createElement('iframe');
+        f.src = 'https://vocaroo.com/embed/' + encodeURIComponent(a.dataset.voc) + '?autoplay=0';
+        f.allow = 'autoplay';
+        f.style.cssText = 'width:100%;height:100%;border:0;display:block;';
+        box.append(f);
+        const close = a.nextSibling;                            // the "]": the player goes after it
+        (close ? close : a).after(box);
+        a.__box = box; a.textContent = 'Remove';
+    }, true);
+    const start = () => {
+        scan(document);
+        // New posts, and posts a script redrew: look again at just those.
+        new MutationObserver((ms) => {
+            const todo = new Set();
+            for (const m of ms) {
+                const host = m.target.closest && m.target.closest('.postMessage');
+                if (host) todo.add(host);
+                for (const n of m.addedNodes) if (n.nodeType === 1 && !host) todo.add(n);
+            }
+            for (const n of todo) if (n.isConnected) scan(n);
+        }).observe(document.body, { childList: true, subtree: true });
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true }); else start();
+})();
+
 (function scrollNav() {
     if (!/^boards\.4chan(nel)?\.org$/i.test(location.hostname)) return;
     const CSS = `

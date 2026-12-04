@@ -804,7 +804,7 @@
         /* ---------- text: 4chan's HTML made safe, our plain text formatted ---------- */
         const ql = (id) => '<a class="ql" data-q="' + esc(id) + '">&gt;&gt;' + esc(id) + (mine.has(id) ? ' (You)' : '') + '</a>';
         // Web addresses in text, up to (not including) a closing bracket or the full stop after one.
-        const URL_RE = /https?:\/\/[^\s<>"']*[^\s<>"'.,;:!?)\]}]/g;
+        const URL_RE = /https?:\/\/[^\s<>"']*[^\s<>"'.,;:!?)\]}]|(?<![\w./-])(?:www\.)?(?:vocaroo\.com|voca\.ro)\/[A-Za-z0-9]+\b/g;
         const quotes = (h) => h.replace(new RegExp('&gt;&gt;' + ID_RE + '(?![\\w-])', 'g'), (m, id) => ql(id));
         /** A YouTube link's video (and where to start, in seconds), or null. */
         function ytOf(u) {
@@ -813,14 +813,27 @@
             const t = /[?&#]t=(?:(\d+)h)?(?:(\d+)m)?(\d+)?s?(?:&|$)/.exec(u);
             return { id: m[1], start: t ? (+t[1] || 0) * 3600 + (+t[2] || 0) * 60 + (+t[3] || 0) : 0 };
         }
-        /** 4chan's [Embed] after a YouTube link: a player in the post, on asking. */
-        const ytToggle = (u) => { const y = ytOf(u); return y ? ' [<a class="ext" data-yt="' + y.id + '" data-start="' + y.start + '">Embed</a>]' : ''; };
+        /** A Vocaroo recording's id (vocaroo.com/ID, voca.ro/ID, written with or without https://), or ''. */
+        function vocOf(u) {
+            const m = /^(?:https?:\/\/)?(?:www\.)?(?:vocaroo\.com\/(?:embed\/|i\/)?|voca\.ro\/)([A-Za-z0-9]{6,16})(?:[/?#]|$)/i.exec(u);
+            return m && !/^(upload|embed|about|terms|privacy|login|signup|account|settings|music)$/i.test(m[1]) ? m[1] : '';
+        }
+        /** 4chan's [Embed] after a YouTube link (and ours after a Vocaroo one): a player in the post, on asking. */
+        const ytToggle = (u) => {
+            const y = ytOf(u); if (y) return ' [<a class="ext" data-yt="' + y.id + '" data-start="' + y.start + '">Embed</a>]';
+            const v = vocOf(u); return v ? ' [<a class="ext" data-voc="' + v + '">Embed</a>]' : '';
+        };
         function toggleYT(a) {
             if (a.__player) { a.__player.remove(); a.__player = null; a.textContent = 'Embed'; return; }
             const p = document.createElement('div');
+            if (a.dataset.voc) {
+                p.className = 'if-vocbox';
+                p.innerHTML = '<iframe src="https://vocaroo.com/embed/' + encodeURIComponent(a.dataset.voc) + '?autoplay=0" allow="autoplay"></iframe>';
+            } else {
             p.className = 'if-ytbox';
             p.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(a.dataset.yt) + '?autoplay=1&rel=0' + (+a.dataset.start ? '&start=' + (+a.dataset.start) : '') +
                 '" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>';
+            }
             // After the "]": split it off whatever text follows, and put the player there.
             let after = a.nextSibling;
             if (after && after.nodeType === 3 && after.data.startsWith(']') && after.data.length > 1) after.splitText(1);
@@ -833,7 +846,8 @@
             if (inLink) return esc(raw);
             let out = '', i = 0;
             for (const m of raw.matchAll(URL_RE)) {
-                out += quotes(esc(raw.slice(i, m.index))) + '<a class="ext" data-href="' + esc(m[0]) + '">' + esc(m[0]) + '</a>' + ytToggle(m[0]);
+                const href = /^https?:/i.test(m[0]) ? m[0] : 'https://' + m[0];
+                out += quotes(esc(raw.slice(i, m.index))) + '<a class="ext" data-href="' + esc(href) + '">' + esc(m[0]) + '</a>' + ytToggle(href);
                 i = m.index + m[0].length;
             }
             return out + quotes(esc(raw.slice(i)));
@@ -927,7 +941,7 @@
                 $('.if-thread', box).classList.toggle('gonly', prefs.threadGreen);
                 return;
             }
-            if (d.yt) return toggleYT(a);
+            if (d.yt || d.voc) return toggleYT(a);
             if (d.href) return app.openExternal(d.href);
             if (d.open4) return app.boardGoto(d.open4);
             if (d.watch) { setWatch(d.watch, !watch[d.watch], $('.if-thead b', box) ? $('.if-thead b', box).textContent : ''); a.textContent = watch[d.watch] ? '★ Watching' : '☆ Watch'; updateWatchCount(); return; }
