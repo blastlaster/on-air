@@ -386,13 +386,18 @@ if (/(^|\.)4chan(nel)?\.org$/i.test(location.hostname)) {
     }, true);
     // 🎤 Vocaroo by every reply box (4chan's form, its Quick Reply, a script's): record or upload in a small
     // window, and the link lands in the box where the cursor was.
+    // Kept here, not as a mark on the box: 4chan's Quick Reply copies the page's reply box, marks and all.
+    const hasRec = new WeakSet(), ours = new WeakSet();
     function recButtons(root) {
-        for (const ta of root.querySelectorAll ? root.querySelectorAll('textarea[name="com"]:not([data-oa-rec])') : []) {
-            ta.dataset.oaRec = '1';
+        for (const ta of root.querySelectorAll ? root.querySelectorAll('textarea[name="com"]') : []) {
+            if (hasRec.has(ta)) continue;
+            hasRec.add(ta);
+            for (const old of ta.parentNode.querySelectorAll(':scope > .oa-rec')) if (!ours.has(old)) old.remove();   // a copied one, dead
             const b = document.createElement('button');
+            ours.add(b);
             b.type = 'button'; b.className = 'oa-rec'; b.textContent = '🎤 Vocaroo';
             b.title = 'Record or upload a Vocaroo; its link goes into your post';
-            b.style.cssText = 'display:block;margin:2px 0;font-size:11px;cursor:pointer;';
+            b.style.cssText = 'display:block;clear:both;margin:2px 0;font-size:11px;cursor:pointer;';   // clear: Quick Reply floats its box
             b.onclick = async () => {
                 b.disabled = true; b.textContent = '🎤 Recording…';
                 const at = [ta.selectionStart, ta.selectionEnd];
