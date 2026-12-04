@@ -564,6 +564,7 @@
             }
         }
 
+        const VOC_BTN = '<button type="button" class="btn if-pick" data-voc-rec title="Record or upload a Vocaroo; its link goes into your post">🎤 Vocaroo</button>';
         /** 🎤 Vocaroo: record or upload one in a small window; its link goes into the reply where the cursor was. */
         async function recVocaroo(btn) {
             let ta = btn.closest('form') && btn.closest('form').querySelector('textarea');
@@ -573,7 +574,7 @@
             const url = await app.vocaroo().catch(() => '');
             btn.disabled = false; btn.textContent = '🎤 Vocaroo';
             if (!url) return;
-            if (!ta.isConnected) ta = $('.if-reply textarea', box);   // the thread redrew meanwhile: its reply box now
+            if (!ta.isConnected) ta = ta.closest('.if-reply') ? $('.if-reply textarea', box) : null;   // the thread redrew meanwhile: its reply box now (a closed sheet: none)
             if (!ta) return UI.toast('🎤 ' + url);
             const v = ta.value, i = Math.min(at[0], v.length), j = Math.min(at[1], v.length);
             const before = v.slice(0, i), add = (before && !/\s$/.test(before) ? ' ' : '') + url + ' ';
@@ -596,7 +597,7 @@
                           '<span class="if-picked" hidden><span class="dim ell"></span> <a class="if-act" data-draw hidden>edit</a> <a class="if-act" data-unpick title="Remove the picture">✕</a></span>' +
                           '<button type="button" class="btn" data-open4="https://boards.4chan.org/' + boardName() + '/thread/' + cur.id + '">Reply on 4chan ↗</button>'
                         : '<button class="btn go" data-send="g">Reply</button><span class="if-drawn">' + DRAW_BTN + '</span>') +
-                    '<button type="button" class="btn if-pick" data-voc-rec title="Record or upload a Vocaroo; its link goes into your post">🎤 Vocaroo</button>' +
+                    VOC_BTN +
                     '<span class="grow"></span><span class="dim if-hint">&gt;text greentext · &gt;&gt;' + (cur.kind === 'c' ? '123' : '7xK2') + ' quotes</span>' +
                 '</div></form>';
         }
@@ -712,7 +713,7 @@
                 '<input name="sub" maxlength="100" placeholder="Subject (optional)">' +
                 '<input name="name" maxlength="60" placeholder="Name (name#secret for a tripcode)" value="' + esc(store.get('name', core.name || '')) + '">' +
                 '<textarea name="text" rows="6" maxlength="2000" placeholder="Comment" required></textarea>' +
-                '<div class="row if-drawn">' + DRAW_BTN + '</div>' +
+                '<div class="row if-drawn">' + DRAW_BTN + VOC_BTN + '</div>' +
                 '<div class="row"><button class="btn go">Start it</button><button type="button" class="btn" data-close>Cancel</button></div></form>',
                 async (f) => {
                     const btn = f.querySelector('.btn.go');
@@ -729,7 +730,9 @@
                         openThread('g:' + r.thread.id);
                     } catch (e) { UI.toast(e.message); } finally { if (btn.isConnected) btn.disabled = false; }
                 });
-            drawField(card.querySelector('form'), () => drawing, (d) => { drawing = d; });
+            const form = card.querySelector('form');
+            drawField(form, () => drawing, (d) => { drawing = d; });
+            form.addEventListener('click', (e) => { const v = e.target.closest('[data-voc-rec]'); if (v) recVocaroo(v); });
         }
 
         /* ---------- drawings: the only pictures in green threads, made in the oekaki ---------- */
