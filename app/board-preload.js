@@ -412,39 +412,8 @@ if (/(^|\.)4chan(nel)?\.org$/i.test(location.hostname)) {
         s.after(box);
         a.textContent = 'Remove';
     }, true);
-    // 🎤 Vocaroo by every reply box (4chan's form, its Quick Reply, a script's): record or upload in a small
-    // window, and the link lands in the box where the cursor was.
-    // Kept here, not as a mark on the box: 4chan's Quick Reply copies the page's reply box, marks and all.
-    const hasRec = new WeakSet(), ours = new WeakSet();
-    function recButtons(root) {
-        for (const ta of root.querySelectorAll ? root.querySelectorAll('textarea[name="com"]') : []) {
-            if (hasRec.has(ta)) continue;
-            hasRec.add(ta);
-            for (const old of ta.parentNode.querySelectorAll(':scope > .oa-rec')) if (!ours.has(old)) old.remove();   // a copied one, dead
-            const b = document.createElement('button');
-            ours.add(b);
-            b.type = 'button'; b.className = 'oa-rec'; b.textContent = '🎤 Vocaroo';
-            b.title = 'Record or upload a Vocaroo; its link goes into your post';
-            b.style.cssText = 'display:block;clear:both;margin:2px 0;font-size:11px;cursor:pointer;';   // clear: Quick Reply floats its box
-            b.onclick = async () => {
-                b.disabled = true; b.textContent = '🎤 Recording…';
-                const at = [ta.selectionStart, ta.selectionEnd];
-                const url = await ipcRenderer.invoke('board-vocaroo').catch(() => '');
-                b.disabled = false; b.textContent = '🎤 Vocaroo';
-                if (!url) return;
-                const v = ta.value, i = Math.min(at[0], v.length), j = Math.min(at[1], v.length);
-                const before = v.slice(0, i), add = (before && !/\s$/.test(before) ? ' ' : '') + url + ' ';
-                ta.value = before + add + v.slice(j);
-                ta.focus(); ta.selectionStart = ta.selectionEnd = i + add.length;
-                ta.dispatchEvent(new Event('input', { bubbles: true }));
-            };
-            ta.after(b);
-        }
-    }
     const start = () => {
         scan(document);
-        recButtons(document);
-        new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) recButtons(n.matches && n.matches('textarea') ? n.parentNode : n); }).observe(document.body, { childList: true, subtree: true });
         // New posts, and posts a script redrew: look again at just those.
         new MutationObserver((ms) => {
             const todo = new Set();
@@ -506,15 +475,18 @@ if (/(^|\.)4chan(nel)?\.org$/i.test(location.hostname)) {
     if (!/^boards\.4chan(nel)?\.org$/i.test(location.hostname) || !/^\/\w{1,12}\//.test(location.pathname)) return;
     const code = ipcRenderer.sendSync('board-oekaki');
     if (!code) return;
-    contextBridge.exposeInMainWorld('__onairBoard', { big: (on) => ipcRenderer.send('board-big', !!on) });
+    contextBridge.exposeInMainWorld('__onairBoard', { big: (on) => ipcRenderer.send('board-big', !!on), vocaroo: () => ipcRenderer.invoke('board-vocaroo').catch(() => '') });
     const GLUE = `(function () {
     if (window.__oaDraw || !window.Oekaki) return;
     window.__oaDraw = true;
     var st = document.createElement('style');
     st.textContent = ${JSON.stringify(code.css)} + '\\n.oa-draw { width: 24px; height: 22px; margin: 0 2px 0 0; padding: 0; border: 1px solid #bbb; font-size: 13px; line-height: 1; vertical-align: middle; cursor: pointer; flex: none; }' +
         '\\n#quickReply .oa-draw { width: 23px; height: 23px; }' +
-        '\\n#quickReply .oa-draw + .greenToggle + input { width: 248px !important; }' +
-        '\\n.postForm .oa-draw + .greenToggle + input { width: 195px !important; }';
+        '\\n.oa-draw.oa-mic:disabled { opacity: 0.5; cursor: progress; }' +
+        '\\n#quickReply .oa-draw + input[name=name] { width: calc(100% - 52px) !important; box-sizing: border-box; }' +
+        '\\n.postForm .oa-draw + input[name=name] { width: 240px !important; }' +
+        '\\n#quickReply .oa-draw + .greenToggle + input { width: 223px !important; }' +
+        '\\n.postForm .oa-draw + .greenToggle + input { width: 169px !important; }';
     (document.head || document.documentElement).appendChild(st);
     var toFile = function (dataUrl) {
         var b = atob(dataUrl.split(',')[1]), a = new Uint8Array(b.length);
@@ -526,15 +498,39 @@ if (/(^|\.)4chan(nel)?\.org$/i.test(location.hostname)) {
     // (The interface script may add its "!" after this runs: each look puts the 🎨 back after it.)
     var place = function (name, btn) {
         // 4chan builds the Quick Reply from a copy of the reply form's row: copies of the 🎨 go.
-        Array.prototype.forEach.call(name.parentNode.querySelectorAll('.oa-draw'), function (b) { if (b !== btn) b.remove(); });
+        Array.prototype.forEach.call(name.parentNode.querySelectorAll('.oa-draw'), function (b) { if (b !== btn && b !== btn.__mic) b.remove(); });
         var prev = name.previousElementSibling === btn ? btn.previousElementSibling : name.previousElementSibling;
         // Just before the "!" (the script sizes the name field it finds right after its "!"), else before the name.
         if (prev && prev.classList.contains('greenToggle')) { if (prev.previousElementSibling !== btn) prev.insertAdjacentElement('beforebegin', btn); }
         else if (name.previousElementSibling !== btn) name.insertAdjacentElement('beforebegin', btn);
+        if (btn.previousElementSibling !== btn.__mic) btn.insertAdjacentElement('beforebegin', btn.__mic);   // the 🎤 just left of the 🎨
+    };
+    // 🎤: record or upload a Vocaroo in a small window; its link goes into the form's comment where the cursor was.
+    var IDLE = 'Record or upload a Vocaroo; its link goes into your post';
+    var mic = function () {
+        var m = document.createElement('button');
+        m.type = 'button'; m.className = 'oa-draw oa-mic'; m.textContent = '🎤'; m.title = IDLE;
+        m.addEventListener('click', function () {
+            var form = m.closest('form'), ta = form && (form.querySelector('textarea[name=com]') || form.querySelector('textarea'));
+            if (!ta || m.disabled) return;
+            var i = ta.selectionStart, j = ta.selectionEnd;
+            m.disabled = true; m.title = 'Recording… save it on Vocaroo, or close its window';
+            window.__onairBoard.vocaroo().then(function (url) {
+                m.disabled = false; m.title = IDLE;
+                if (!url) return;
+                var v = ta.value; i = Math.min(i, v.length); j = Math.min(j, v.length);
+                var before = v.slice(0, i), add = (before && !/\\s$/.test(before) ? ' ' : '') + url + ' ';
+                ta.value = before + add + v.slice(j);
+                ta.focus(); ta.selectionStart = ta.selectionEnd = i + add.length;
+                ta.dispatchEvent(new Event('input', { bubbles: true }));
+            });
+        });
+        return m;
     };
     var add = function (name) {
         if (name.__oaDraw) return place(name, name.__oaDraw);
         var btn = name.__oaDraw = document.createElement('button');
+        btn.__mic = mic();
         btn.type = 'button'; btn.className = 'oa-draw'; btn.textContent = '🎨'; btn.title = 'Draw a picture for your post (oekaki)';
         place(name, btn);
         btn.addEventListener('click', function () {
