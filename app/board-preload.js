@@ -339,25 +339,53 @@ if (/(^|\.)4chan(nel)?\.org$/i.test(location.hostname)) {
     if (!/^boards\.4chan(nel)?\.org$/i.test(location.hostname)) return;
     const RE = /(?<![\w./-])(?:https?:\/\/)?(?:www\.)?(?:vocaroo\.com\/(?:i\/)?|voca\.ro\/)([A-Za-z0-9]{6,16})\b/g;
     const NOT = /^(upload|embed|about|terms|privacy|login|signup|account|settings|music)$/i;
+    const links = (t) => { RE.lastIndex = 0; return [...t.matchAll(RE)].filter(m => !NOT.test(m[1])); };   // from the start every time (RE is global)
+    // " [Embed]" is one element, and the player sits straight after it: the page's scripts that rewrite a
+    // post's HTML ([s4s] Enhancer, the emotes, colored text…) copy them as they are, so we know them again.
     function button(id) {
-        const f = document.createDocumentFragment(), a = document.createElement('a');
+        const s = document.createElement('span'), a = document.createElement('a');
+        s.className = 'oa-vocwrap'; s.dataset.voc = id;
         a.className = 'oa-voc'; a.dataset.voc = id; a.textContent = 'Embed'; a.href = 'javascript:;';
-        f.append(' [', a, ']');
-        return f;
+        s.append(' [', a, ']');
+        return s;
     }
-    // Already has its button: " [" and our link straight after.
-    const done = (node) => { const x = node.nextSibling; return !!(x && x.nodeType === 3 && x.data === ' [' && x.nextSibling && x.nextSibling.classList && x.nextSibling.classList.contains('oa-voc')); };
+    const is = (n, c) => !!(n && n.nodeType === 1 && n.classList.contains(c));
+    const done = (node) => is(node.nextSibling, 'oa-vocwrap');
+    // A button counts only straight after its link (the link's text, or a link a script made of it).
+    function after(s) {
+        const p = s.previousSibling, t = p && (p.nodeType === 3 ? p.data : p.nodeName === 'A' ? p.textContent : '');
+        if (!t) return false;
+        const m = links(t).pop();
+        return !!m && m[1] === s.dataset.voc && (p.nodeType !== 3 || m.index + m[0].length === t.length);
+    }
+    function tidy(msg) {
+        for (const a of msg.querySelectorAll('a.oa-voc')) {          // a loose one (copied out of its wrap): it and its brackets go
+            if (a.parentNode.classList.contains('oa-vocwrap')) continue;
+            const p = a.previousSibling, x = a.nextSibling;
+            if (p && p.nodeType === 3) p.data = p.data.replace(/ ?\[$/, '');
+            if (x && x.nodeType === 3) x.data = x.data.replace(/^\]/, '');
+            a.remove();
+        }
+        // One button per link, one player per button: copies a rewrite left go.
+        for (const s of msg.querySelectorAll('.oa-vocwrap')) if (!after(s)) s.remove();
+        for (const b of msg.querySelectorAll('.oa-vocbox')) if (!is(b.previousSibling, 'oa-vocwrap')) b.remove();
+        for (const s of msg.querySelectorAll('.oa-vocwrap')) {
+            const a = s.querySelector('a.oa-voc'), want = is(s.nextSibling, 'oa-vocbox') ? 'Remove' : 'Embed';
+            if (a && a.textContent !== want) a.textContent = want;
+        }
+    }
     function scanMsg(msg) {
+        tidy(msg);
         const w = document.createTreeWalker(msg, NodeFilter.SHOW_TEXT), texts = [];
-        for (let n; (n = w.nextNode());) if (/voca(roo\.com|\.ro)\//i.test(n.data) && !n.parentNode.closest('.oa-voc, .oa-vocbox')) texts.push(n);
+        for (let n; (n = w.nextNode());) if (/voca(roo\.com|\.ro)\//i.test(n.data) && !n.parentNode.closest('.oa-vocwrap, .oa-vocbox')) texts.push(n);
         for (const n of texts) {
             const link = n.parentNode.closest('a');
             if (link) {                                         // already a link (4chan's or a script's): after it
-                RE.lastIndex = 0; const m = RE.exec(link.textContent);
-                if (m && !NOT.test(m[1]) && !done(link)) link.after(button(m[1]));
+                const m = links(link.textContent).pop();
+                if (m && !done(link)) link.after(button(m[1]));
                 continue;
             }
-            const found = [...n.data.matchAll(RE)].filter(m => !NOT.test(m[1]));
+            const found = links(n.data);
             for (let k = found.length - 1; k >= 0; k--) {       // from the end, so earlier offsets stay right
                 const end = found[k].index + found[k][0].length;
                 if (end === n.data.length && done(n)) continue;
@@ -369,20 +397,20 @@ if (/(^|\.)4chan(nel)?\.org$/i.test(location.hostname)) {
     const scan = (root) => { if (root.matches && root.matches('.postMessage')) scanMsg(root); for (const m of root.querySelectorAll ? root.querySelectorAll('.postMessage') : []) scanMsg(m); };
     document.addEventListener('click', (e) => {
         const a = e.target.closest && e.target.closest('a.oa-voc');
-        if (!a) return;
+        const s = a && a.closest('.oa-vocwrap');
+        if (!s) return;
         e.preventDefault(); e.stopPropagation();
-        if (a.__box) { a.__box.remove(); a.__box = null; a.textContent = 'Embed'; return; }
+        if (is(s.nextSibling, 'oa-vocbox')) { s.nextSibling.remove(); a.textContent = 'Embed'; return; }
         const box = document.createElement('div');
         box.className = 'oa-vocbox';
         box.style.cssText = 'display:flow-root;width:300px;max-width:100%;height:60px;margin:4px 0;';     // beside the post's picture, not under it
         const f = document.createElement('iframe');
-        f.src = 'https://vocaroo.com/embed/' + encodeURIComponent(a.dataset.voc) + '?autoplay=0';
+        f.src = 'https://vocaroo.com/embed/' + encodeURIComponent(s.dataset.voc) + '?autoplay=0';
         f.allow = 'autoplay';
         f.style.cssText = 'width:100%;height:100%;border:0;display:block;';
         box.append(f);
-        const close = a.nextSibling;                            // the "]": the player goes after it
-        (close ? close : a).after(box);
-        a.__box = box; a.textContent = 'Remove';
+        s.after(box);
+        a.textContent = 'Remove';
     }, true);
     // 🎤 Vocaroo by every reply box (4chan's form, its Quick Reply, a script's): record or upload in a small
     // window, and the link lands in the box where the cursor was.
@@ -421,6 +449,8 @@ if (/(^|\.)4chan(nel)?\.org$/i.test(location.hostname)) {
         new MutationObserver((ms) => {
             const todo = new Set();
             for (const m of ms) {
+                const moved = [...m.addedNodes, ...m.removedNodes];
+                if (moved.length && moved.every(n => is(n, 'oa-vocwrap') || is(n, 'oa-vocbox'))) continue;   // our own doing
                 const host = m.target.closest && m.target.closest('.postMessage');
                 if (host) todo.add(host);
                 for (const n of m.addedNodes) if (n.nodeType === 1 && !host) todo.add(n);
