@@ -533,11 +533,21 @@ if (/(^|\.)4chan(nel)?\.org$/i.test(location.hostname)) {
         if (!o || !name.closest('.postForm') || !o.offsetWidth) return;
         var w = Math.round(o.getBoundingClientRect().right - name.getBoundingClientRect().left);
         if (w > 40 && name.style.width !== w + 'px') { name.style.setProperty('box-sizing', 'border-box', 'important'); name.style.setProperty('width', w + 'px', 'important'); }
+        // The captcha box (4chan makes it 300px) stops short of the fields in the narrow layout: stretch it to Options' edge.
+        var cap = name.form.querySelector('#t-root');
+        if (cap && cap.offsetWidth) {
+            var cw = Math.round(o.getBoundingClientRect().right - cap.getBoundingClientRect().left);
+            var want = cw > 300 && cw < 400 ? cw + 'px' : '300px';
+            if (cap.style.width !== want) cap.style.setProperty('width', want, want === '300px' ? '' : 'important');
+        }
     };
     var add = function (name) {
         if (name.__oaDraw) { place(name, name.__oaDraw); return fit(name); }
         var o = name.form && name.form.querySelector('input[name=email]');
-        if (o && name.closest('.postForm')) new ResizeObserver(function () { fit(name); }).observe(o);
+        if (o && name.closest('.postForm')) {
+            new ResizeObserver(function () { fit(name); }).observe(o);
+            new MutationObserver(function () { fit(name); }).observe(name.form, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });
+        }
         var btn = name.__oaDraw = document.createElement('button');
         btn.__mic = mic();
         btn.type = 'button'; btn.className = 'oa-draw'; btn.textContent = '🎨'; btn.title = 'Draw a picture for your post (oekaki)';
