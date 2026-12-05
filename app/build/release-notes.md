@@ -1,3 +1,3 @@
-## What's new in 0.5.84
+## What's new in 0.5.85
 
-- **🎤 sits by the 🎨:** on the [s4s] board, the Vocaroo button is now a little 🎤 just left of the 🎨 in the reply form's Name row (the Quick Reply's and the green forms' too), instead of a button under the comment.
+- **Board's New Thread form at any size:** with the 🎤 and 🎨 in the Name row, the Name field now ends where Options does, in a small board window (4chan's narrow layout) too.

@@ -527,12 +527,21 @@ if (/(^|\.)4chan(nel)?\.org$/i.test(location.hostname)) {
         });
         return m;
     };
+    // The board's form: the Name field ends where Options does, at any window size (4chan narrows its fields).
+    var fit = function (name) {
+        var o = name.form && name.form.querySelector('input[name=email]');
+        if (!o || !name.closest('.postForm') || !o.offsetWidth) return;
+        var w = Math.round(o.getBoundingClientRect().right - name.getBoundingClientRect().left);
+        if (w > 40 && name.style.width !== w + 'px') { name.style.setProperty('box-sizing', 'border-box', 'important'); name.style.setProperty('width', w + 'px', 'important'); }
+    };
     var add = function (name) {
-        if (name.__oaDraw) return place(name, name.__oaDraw);
+        if (name.__oaDraw) { place(name, name.__oaDraw); return fit(name); }
+        var o = name.form && name.form.querySelector('input[name=email]');
+        if (o && name.closest('.postForm')) new ResizeObserver(function () { fit(name); }).observe(o);
         var btn = name.__oaDraw = document.createElement('button');
         btn.__mic = mic();
         btn.type = 'button'; btn.className = 'oa-draw'; btn.textContent = '🎨'; btn.title = 'Draw a picture for your post (oekaki)';
-        place(name, btn);
+        place(name, btn); fit(name);
         btn.addEventListener('click', function () {
             var form = btn.closest('form'), input = form && form.querySelector('input[type=file][name=upfile]');
             if (!input) return;
