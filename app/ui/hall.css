@@ -330,6 +330,16 @@
 .hall-tvreq .htr-item span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .hall-tvreq .htr-item b { font-weight: 600; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .hall-tvreq-chip { position: absolute; z-index: 5; padding: 2px 6px; font-size: 14px; }
+.hall-tvfs-chip { position: absolute; z-index: 5; padding: 2px 6px; font-size: 14px; line-height: 1.2; opacity: .75; }
+.hall-tvfs-chip:hover { opacity: 1; }
+.hall-tvfs-chip[hidden] { display: none; }
+.hall-tv video { width: 100%; height: 100%; display: block; object-fit: contain; background: #000; }
+/* Big (the host's choice, for a show): large over the stage, clicks on it stay on it (double-click: full screen). */
+.hall-tv.big { pointer-events: auto; z-index: 3; border-radius: 6px; overflow: hidden; box-shadow: 0 6px 40px rgba(0, 0, 0, .7), 0 0 0 2px rgba(255, 255, 255, .12); }
+.hall-tv.big iframe { pointer-events: none; }
+/* Full screen: the whole screen, whatever the room had it bent into. */
+.hall-tv:fullscreen { left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; transform: none !important; opacity: 1 !important; border-radius: 0; box-shadow: none; }
+.hall-tv:-webkit-full-screen { left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; transform: none !important; opacity: 1 !important; }
 .hall-tvreq-chip[hidden] { display: none; }
 .hall-acts [data-act].dim { opacity: 0.45; }
 /* A phone on its side (hall.js layoutLand; listen.js marks the page .hall-landscape): the room fills the screen and the rest

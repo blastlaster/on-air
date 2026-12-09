@@ -171,6 +171,9 @@ show from his desk. Up to 40 people at once (the host can change that).
   FunpostTV itself isn't live): search YouTube right there, or paste a link; it plays on the stage screen
   for everyone, in turn, with its sound in the room (📺 for the radio instead). Up to 10 minutes (the
   host can allow longer), 3 waiting each, no live streams; on air the host decides when they play.
+  The host can also show their own video files there; for a show they fill most of the stage (*big
+  screen*). **⛶** on the screen's corner (or on the watching bar, or a double-click on the big screen)
+  puts FunpostTV full screen; Esc comes back.
   🎨 Look → **View**: *Auto* follows **Effects** (Simple:
   2D; Mid: 2.5D; Advanced: 3D), or pick 2D, 2.5D or 3D yourself. 2.5D needs a graphics card
   that can do WebGL (nearly all can; without it the room stays 2D), and 3D WebGL 2 (without

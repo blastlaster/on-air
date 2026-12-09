@@ -344,6 +344,7 @@
                 (r25 ? '<button type="button" class="btn" data-w="l" title="Look left (or drag)">◀</button><button type="button" class="btn" data-w="r" title="Look right (or drag)">▶</button>' +
                     '<button type="button" class="btn" data-w="in" title="Zoom in (or the wheel)">＋</button><button type="button" class="btn" data-w="out" title="Zoom out (or the wheel)">－</button>' : '') +
                 '<button type="button" class="btn" data-w="sound">📻</button>' +
+                '<button type="button" class="btn" data-w="full" title="Full screen">⛶</button>' +
                 '<button type="button" class="btn" data-w="up" title="Stand up (Esc)">🚶</button>';
             paintTvSound();
         }
@@ -378,6 +379,7 @@
             if (!b || !watch || !p) return;
             const k = b.dataset.w;
             if (k === 'up') return stopWatch();
+            if (k === 'full') return tvFull();
             if (k === 'sound') { const on = !tvSoundWant; setTvSound(on); tvSoundAuto = false; if (tvOnNow()) tvReqRadio = !on; tvReqSound = false; return; }      // chosen by hand: standing up doesn't change it
             if (k === 'popcorn' || k === 'sip') { if (watch.seated) setPose(p.e === k ? 'sit' : k); return paintWatch(); }
             if (k === 'l' || k === 'r') watch.look = clampK(watch.look + (k === 'l' ? 0.5 : -0.5), -1, 1);
@@ -4805,8 +4807,35 @@
             tvReqTyped = e.target.value;
             if (!tvReqTyped.trim() && (tvReqRes || tvReqQ)) { tvReqQ = ''; tvReqRes = null; tvReqBusy = false; paintTvReqPanel(); }
         });
+        /* ⛶ on the screen's top-left corner, whatever's on it: FunpostTV full screen (again, or Esc: back). Big (the
+           host's choice, for a show) the picture sits large over the stage instead of on the screen. */
+        const tvFsChip = document.createElement('button');
+        tvFsChip.type = 'button'; tvFsChip.className = 'btn hall-tvfs-chip'; tvFsChip.hidden = true; tvFsChip.textContent = '⛶'; tvFsChip.title = 'FunpostTV full screen';
+        stage.appendChild(tvFsChip);
+        tvFsChip.addEventListener('click', (e) => { e.stopPropagation(); tvFull(); });
+        tvEl.addEventListener('dblclick', (e) => { e.stopPropagation(); tvFull(); });
+        tvEl.addEventListener('click', (e) => e.stopPropagation());          // (big: a click on the picture isn't a walk under it)
+        const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+        function tvFull() {
+            if (fsEl() === tvEl) return (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+            const v = tvEl.querySelector('video');
+            const ios = () => { if (v && v.webkitEnterFullscreen) try { v.webkitEnterFullscreen(); } catch { /* no */ } };
+            const go = tvEl.requestFullscreen || tvEl.webkitRequestFullscreen;
+            if (!go) return ios();                                            // (an iPhone: only the video itself can)
+            try { const p = go.call(tvEl); if (p && p.catch) p.catch(ios); } catch { ios(); }
+        }
+        function placeTvFsChip() {
+            const on = tvShown() && !fsEl();
+            tvFsChip.hidden = !on;
+            if (!on) return;
+            const r = tvEl.getBoundingClientRect(), sr = stage.getBoundingClientRect();
+            const css = { left: Math.round(Math.max(4, r.left - sr.left - 34)) + 'px', top: Math.round(Math.max(4, r.top - sr.top)) + 'px' };
+            if (tvBigNow) { css.left = Math.round(r.right - sr.left - 34) + 'px'; css.top = Math.round(r.top - sr.top + 4) + 'px'; }
+            if (tvFsChip.style.left !== css.left || tvFsChip.style.top !== css.top) Object.assign(tvFsChip.style, css);
+        }
         /** 📥 on the screen's corner, while requests are on and the screen's up. */
         function placeTvReqChip() {
+            placeTvFsChip();
             const on = !!(tvq && tvq.on && tvq.open && tvShown() && !watch);
             tvReqChip.hidden = !on;
             if (!on) return;
@@ -4838,9 +4867,19 @@
             try { if (f && f.contentWindow) f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 'funposttv', channel: 'widget' }), '*'); } catch { /* not there yet */ }
         }
         function ytSound() {
+            const vol = Math.max(0.05, Math.min(1, Number((core.state || {}).volume) || 0.8));
+            const vf = tvEl.querySelector('video');
+            if (vf) {
+                vf.volume = vol;
+                if (vf.muted !== !tvSound) {
+                    vf.muted = !tvSound;
+                    // (A browser that won't let it play with sound before a click pauses it: muted it plays on.)
+                    if (tvSound && !tvPaused) vf.play().catch(() => { vf.muted = true; vf.play().catch(() => {}); });
+                }
+                return;
+            }
             if (!tvSound) return ytCmd('mute');
-            const v = Math.round(Math.max(0.05, Math.min(1, Number((core.state || {}).volume) || 0.8)) * 100);
-            ytCmd('unMute'); ytCmd('setVolume', [v]); ytCmd('playVideo');
+            ytCmd('unMute'); ytCmd('setVolume', [Math.round(vol * 100)]); if (!tvPaused) ytCmd('playVideo');
         }
         /** The TV's sound on (the radio off) or off (the radio back if it was on). auto: sitting down did it. */
         function setTvSound(on, auto) {
@@ -4863,6 +4902,9 @@
         /* A request starts: its sound comes on (the radio stops) — unless you switched to the radio during one, which
            holds for the ones after too. When they run out, back to the radio (if they turned the TV's sound on). */
         // A request its player can't play (blocked on other sites, removed…): the station hears, and skips it.
+        const tvLook = () => tvq && tvq.now && (tvq.on || tvq.now.src) ? tvq.now : null;     // (the host's files play with requests off too)
+        /** Where the station is (the app knows; a page on the website hears it with the emotes; '' = this page came from it). */
+        const engineBase = () => String(core.engine || (window.LT && LT.ENGINE) || '').replace(/\/+$/, '');
         listen('message', (e) => {
             if (!/^https:\/\/www\.youtube(-nocookie)?\.com$/.test(e.origin) || !tvOnNow()) return;
             let d; try { d = JSON.parse(e.data); } catch { return; }
@@ -4890,30 +4932,62 @@
            player, so the requests carry on in turn and their sound with them. Kept up to date every second
            (tvSync), not just when the room's drawn. */
         function tvWant() {
-            const st = core.state || {}, reqNow = tvq && tvq.on && tvq.now;
+            const st = core.state || {}, reqNow = tvLook();
             if (!joined) return null;
-            if (reqNow) return { vid: reqNow.vid, key: 'req:' + reqNow.id, start: reqNow.live ? 0 : reqNow.ago / 1000 + (now() - tvqAt) };
+            if (reqNow) return { vid: reqNow.vid, src: reqNow.src ? engineBase() + reqNow.src : '', key: 'req:' + reqNow.id, paused: !!reqNow.paused, big: !!reqNow.big,
+                start: reqNow.live ? 0 : reqNow.ago / 1000 + (reqNow.paused ? 0 : now() - tvqAt) };
             if (air.screen === 'tv' && st.tv && st.tv.live && st.tv.videoId) return { vid: st.tv.videoId, key: st.tv.videoId, start: 0 };
             return null;
         }
         function tvSync() {
             const w = tvWant();
-            screenTv(!!w, w && w.vid, w && w.key, w && w.start);
-            tvReqTick(tvq && tvq.on && tvq.now);
+            screenTv(!!w, w && w.vid, w && w.key, w && w.start, w && w.src);
+            tvBigNow = !!(w && w.big);
+            tvKeep(w);
+            tvReqTick(tvLook());
+        }
+        /* Everyone at the same moment: a file is put back where the station says it is if it's drifted (more than
+           2 s: someone's connection caught up), held still while the host pauses it; a YouTube video pauses, and
+           carries on from the right place. */
+        let tvPaused = false, tvBigNow = false;
+        function tvKeep(w) {
+            const paused = !!(w && w.paused);
+            const v = tvEl.querySelector('video');
+            if (v && w) {
+                const at = Math.max(0, Math.min(w.start, (v.duration || Infinity) - 0.2));
+                if (paused) { if (!v.paused) v.pause(); if (v.readyState >= 1 && !v.seeking && Math.abs(v.currentTime - at) > 0.5) v.currentTime = at; }
+                else {
+                    if (v.readyState >= 1 && !v.seeking && Math.abs(v.currentTime - at) > 2) v.currentTime = at;
+                    if (v.paused && !v.ended) v.play().catch(() => { if (!v.muted) { v.muted = true; v.play().catch(() => {}); } });
+                }
+            } else if (w && w.vid && paused !== tvPaused) {
+                if (paused) ytCmd('pauseVideo');
+                else { ytCmd('seekTo', [Math.floor(w.start), true]); ytCmd('playVideo'); }
+            }
+            tvPaused = paused;
         }
         const tvSyncT = setInterval(tvSync, 1000);
         offs.push(() => clearInterval(tvSyncT));
         const tvShown = () => !tvEl.hidden && !tvEl.classList.contains('tv-off') && !!tvEl.firstChild;
-        function screenTv(on, vid, key, start) {
-            const want = on && vid ? (key || vid) : '';
+        function screenTv(on, vid, key, start, src) {
+            const want = on && (vid || src) ? (key || vid) : '';
             if (want !== tvVid) {
                 const had = !!tvVid;
-                tvVid = want;
-                tvEl.innerHTML = want ? '<iframe src="https://www.youtube.com/embed/' + encodeURIComponent(vid) +
-                    '?autoplay=1&mute=1&controls=0&rel=0&playsinline=1&modestbranding=1&enablejsapi=1' + (start > 0 ? '&start=' + Math.floor(start) : '') + '" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin" tabindex="-1" title="FunpostTV"></iframe>' : '';
+                tvVid = want; tvPaused = false;
+                if (fsEl() === tvEl && !want) try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch { /* not full screen */ }
+                tvEl.innerHTML = !want ? '' : src
+                    // One of the host's own files, from the station (the time it's at: tvKeep).
+                    ? '<video src="' + esc(src) + '#t=' + Math.max(0, start || 0).toFixed(1) + '" autoplay muted playsinline preload="auto" disablepictureinpicture tabindex="-1" title="FunpostTV"></video>'
+                    : '<iframe src="https://www.youtube.com/embed/' + encodeURIComponent(vid) +
+                    '?autoplay=1&mute=1&controls=0&rel=0&playsinline=1&modestbranding=1&enablejsapi=1' + (start > 0 ? '&start=' + Math.floor(start) : '') + '" allow="autoplay; encrypted-media; fullscreen" referrerpolicy="strict-origin-when-cross-origin" tabindex="-1" title="FunpostTV"></iframe>';
                 tvEl.hidden = !want;
-                const f = tvEl.querySelector('iframe');
+                const f = tvEl.querySelector('iframe'), vf = tvEl.querySelector('video');
                 if (f) f.addEventListener('load', () => { for (const ms of [0, 600, 1500]) setTimeout(() => { ytListen(); ytSound(); }, ms); });     // (the player takes a moment to listen)
+                if (vf) {
+                    vf.addEventListener('loadedmetadata', () => { ytSound(); tvKeep(tvWant()); });
+                    // (It can't play here — a format the browser doesn't know, or gone: the station hears, as with YouTube's errors.)
+                    vf.addEventListener('error', () => { if (tvq && tvq.now && tvOnNow()) core.send({ t: 'hall-tv-bad', id: tvq.now.id, code: vf.error ? vf.error.code : 0 }); });
+                }
                 if (!want && tvSound) { const keep = tvSoundWant; setTvSound(false); tvSoundWant = keep; }     // the TV's gone: the radio meanwhile
                 else if (want && !had && tvSoundWant && !tvSound) setTvSound(true, tvSoundAuto);              // it's back: so is its sound
                 paintTvSound();
@@ -4925,7 +4999,18 @@
             if (!tvVid) return false;
             tvEl.hidden = false;
             tvEl.classList.toggle('tv-off', !show);
+            tvEl.classList.toggle('big', !!(show && tvBigNow));
             if (!show) return false;
+            if (tvBigNow) {
+                // Big (a show): as large as the stage allows, its own shape, a little above the middle.
+                const v = tvEl.querySelector('video'), ar = v && v.videoWidth ? v.videoWidth / v.videoHeight : 16 / 9;
+                const sw = stage.clientWidth, sh = stage.clientHeight;
+                let w = sw * 0.94, h = w / ar;
+                if (h > sh * 0.82) { h = sh * 0.82; w = h * ar; }
+                const css = 'left:' + Math.round((sw - w) / 2) + 'px;top:' + Math.round(Math.max(6, (sh - h) * 0.3)) + 'px;width:' + Math.round(w) + 'px;height:' + Math.round(h) + 'px';
+                if (tvEl.style.cssText !== css) tvEl.style.cssText = css;
+                return true;
+            }
             if (r25 && v25) {
                 // 2.5D: the video bent onto the screen on the back wall (its four corners where the camera sees them).
                 const S = A.screenAt(screenLive, tvK), k = cv.clientWidth / cv.width, w = 320, h = Math.round(320 * S.h / S.w);
