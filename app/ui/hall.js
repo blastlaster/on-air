@@ -4866,8 +4866,15 @@
             const f = tvEl.querySelector('iframe');
             try { if (f && f.contentWindow) f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 'funposttv', channel: 'widget' }), '*'); } catch { /* not there yet */ }
         }
+        /** The player's volume slider (the radio's), which the TV follows too: whichever is playing. */
+        function tvVol() {
+            const v = (core.state || {}).volume;
+            return v == null || v === '' || !isFinite(Number(v)) ? 0.8 : Math.max(0, Math.min(1, Number(v)));
+        }
+        let tvVolWas = null;
         function ytSound() {
-            const vol = Math.max(0.05, Math.min(1, Number((core.state || {}).volume) || 0.8));
+            tvVolWas = tvVol();
+            const vol = tvVol();
             const vf = tvEl.querySelector('video');
             if (vf) {
                 vf.volume = vol;
@@ -4925,7 +4932,10 @@
             if (w) { w.classList.toggle('on', tvSound); w.textContent = tvSound ? '🔊' : '📻'; w.title = tvSound ? 'FunpostTV’s sound (click: the radio)' : 'The radio (click: FunpostTV’s sound)'; }
         }
         // The radio started again (its play button): that's the radio wanted, not the TV.
-        sub('state', (st) => { if (tvSound && !tvRadioStopping && st && st.playing) { radioWas = false; tvSound = false; tvSoundWant = false; tvSoundAuto = false; ytSound(); paintTvSound(); } }, window);
+        sub('state', (st) => {
+            if (tvSound && !tvRadioStopping && st && st.playing) { radioWas = false; tvSound = false; tvSoundWant = false; tvSoundAuto = false; ytSound(); paintTvSound(); }
+            else if (tvSound && tvVid && tvVol() !== tvVolWas) ytSound();          // the slider moved: the TV follows
+        }, window);
         offs.push(() => { if (tvSound) { tvSoundWant = false; tvVid = ''; setTvSound(false); } });
         /* What plays on the screen (a request, or FunpostTV's own video) runs whatever the room is doing: Burgertime,
            the go-live intro, a full-screen game, a hidden window. Only the picture steps aside (tvPlace), never the
