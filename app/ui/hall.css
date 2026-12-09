@@ -337,6 +337,10 @@
 /* Big (the host's choice, for a show): large over the stage, clicks on it stay on it (double-click: full screen). */
 .hall-tv.big { pointer-events: auto; z-index: 3; border-radius: 6px; overflow: hidden; box-shadow: 0 6px 40px rgba(0, 0, 0, .7), 0 0 0 2px rgba(255, 255, 255, .12); }
 .hall-tv.big iframe { pointer-events: none; }
+/* A show (big screen): the room steps out; the stars behind the video (hall.js: showStars). */
+.hall-stage.tv-show { background: radial-gradient(ellipse at 30% 20%, rgba(90, 50, 140, .35), transparent 60%), radial-gradient(ellipse at 80% 85%, rgba(30, 60, 130, .3), transparent 55%), var(--hall-stars, none) 0 0 / 512px 512px repeat, #05040c; }
+.hall-stage.tv-show canvas, .hall-stage.tv-show .hall-tvreq, .hall-stage.tv-show .hall-tvreq-chip { visibility: hidden; }
+.hall.tv-show .hall-acts, .hall.tv-show .hall-emoji, .hall.tv-show .hall-pop { display: none !important; }      /* (the room's own buttons: nothing to do them to) */
 /* Full screen: the whole screen, whatever the room had it bent into. */
 .hall-tv:fullscreen { left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; transform: none !important; opacity: 1 !important; border-radius: 0; box-shadow: none; }
 .hall-tv:-webkit-full-screen { left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; transform: none !important; opacity: 1 !important; }

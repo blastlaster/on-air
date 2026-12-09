@@ -4836,7 +4836,7 @@
         /** 📥 on the screen's corner, while requests are on and the screen's up. */
         function placeTvReqChip() {
             placeTvFsChip();
-            const on = !!(tvq && tvq.on && tvq.open && tvShown() && !watch);
+            const on = !!(tvq && tvq.on && tvq.open && tvShown() && !watch && !tvBigNow);
             tvReqChip.hidden = !on;
             if (!on) return;
             const r = tvEl.getBoundingClientRect(), sr = stage.getBoundingClientRect();
@@ -4959,7 +4959,20 @@
         /* Everyone at the same moment: a file is put back where the station says it is if it's drifted (more than
            2 s: someone's connection caught up), held still while the host pauses it; a YouTube video pauses, and
            carries on from the right place. */
-        let tvPaused = false, tvBigNow = false;
+        let tvPaused = false, tvBigNow = false, tvShowOn = false, tvSeekAt = 0;
+        /** The starry sky behind a show: drawn once, a picture behind everything (no drawing each frame). */
+        function showStars() {
+            if (stage.style.getPropertyValue('--hall-stars')) return;
+            const c = document.createElement('canvas'); c.width = c.height = 512;
+            const g = c.getContext('2d');
+            let s = 11; const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+            for (let i = 0; i < 260; i++) {
+                const big = r() < 0.08, a = 0.35 + r() * 0.65;
+                g.fillStyle = r() < 0.15 ? `rgba(170,200,255,${a})` : r() < 0.1 ? `rgba(255,220,190,${a})` : `rgba(255,255,255,${a})`;
+                g.fillRect(Math.floor(r() * 512), Math.floor(r() * 512), big ? 2 : 1, big ? 2 : 1);
+            }
+            stage.style.setProperty('--hall-stars', 'url(' + c.toDataURL() + ')');
+        }
         function tvKeep(w) {
             const paused = !!(w && w.paused);
             const v = tvEl.querySelector('video');
@@ -4967,7 +4980,10 @@
                 const at = Math.max(0, Math.min(w.start, (v.duration || Infinity) - 0.2));
                 if (paused) { if (!v.paused) v.pause(); if (v.readyState >= 1 && !v.seeking && Math.abs(v.currentTime - at) > 0.5) v.currentTime = at; }
                 else {
-                    if (v.readyState >= 1 && !v.seeking && Math.abs(v.currentTime - at) > 2) v.currentTime = at;
+                    // (Off by more than 3 s: back in step — but only once it's playing smoothly, and not again for 10 s.
+                    // Jumping a slow connection ahead while it's still loading only makes it load again.)
+                    const t = now();
+                    if (v.readyState >= 3 && !v.seeking && Math.abs(v.currentTime - at) > 3 && t - tvSeekAt > 10) { tvSeekAt = t; v.currentTime = at; }
                     if (v.paused && !v.ended) v.play().catch(() => { if (!v.muted) { v.muted = true; v.play().catch(() => {}); } });
                 }
             } else if (w && w.vid && paused !== tvPaused) {
@@ -4987,9 +5003,9 @@
                 if (fsEl() === tvEl && !want) try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch { /* not full screen */ }
                 tvEl.innerHTML = !want ? '' : src
                     // One of the host's own files, from the station (the time it's at: tvKeep).
-                    ? '<video src="' + esc(src) + '#t=' + Math.max(0, start || 0).toFixed(1) + '" autoplay muted playsinline preload="auto" disablepictureinpicture tabindex="-1" title="FunpostTV"></video>'
+                    ? '<video src="' + esc(src) + '#t=' + Math.max(0, start || 0).toFixed(1) + '" autoplay muted playsinline preload="auto" disablepictureinpicture tabindex="-1" aria-label="FunpostTV"></video>'
                     : '<iframe src="https://www.youtube.com/embed/' + encodeURIComponent(vid) +
-                    '?autoplay=1&mute=1&controls=0&rel=0&playsinline=1&modestbranding=1&enablejsapi=1' + (start > 0 ? '&start=' + Math.floor(start) : '') + '" allow="autoplay; encrypted-media; fullscreen" referrerpolicy="strict-origin-when-cross-origin" tabindex="-1" title="FunpostTV"></iframe>';
+                    '?autoplay=1&mute=1&controls=0&rel=0&playsinline=1&modestbranding=1&enablejsapi=1' + (start > 0 ? '&start=' + Math.floor(start) : '') + '" allow="autoplay; encrypted-media; fullscreen" referrerpolicy="strict-origin-when-cross-origin" tabindex="-1" aria-label="FunpostTV"></iframe>';
                 tvEl.hidden = !want;
                 const f = tvEl.querySelector('iframe'), vf = tvEl.querySelector('video');
                 if (f) f.addEventListener('load', () => { for (const ms of [0, 600, 1500]) setTimeout(() => { ytListen(); ytSound(); }, ms); });     // (the player takes a moment to listen)
@@ -5079,6 +5095,11 @@
             else if (t >= tvHold) tvK += Math.sign((tvOn ? 1 : 0) - tvK) * Math.min(Math.abs((tvOn ? 1 : 0) - tvK), dt / 1.4);
             const tv = tvPlace(tvOn);
             tvNow = !!tv;
+            // Big screen (a show): only the video, on a still starry sky — the room isn't drawn at all meanwhile
+            // (nothing to see behind it, and the computer's free to play the video smoothly).
+            const show = !!tv && tvBigNow;
+            if (show !== tvShowOn) { tvShowOn = show; if (show) showStars(); stage.classList.toggle('tv-show', show); stage.parentNode.classList.toggle('tv-show', show); }
+            if (show) { placeTvReqChip(); return; }
             if (watch) {
                 if (!tv && intro == null) stopWatch('📺 FunpostTV’s off the stage');
                 else if (bt.state === 'enter' || bt.state === 'zap' || isBurger(me)) stopWatch('🍔 Burgertime!');
