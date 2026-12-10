@@ -4871,7 +4871,7 @@
             try { const p = go.call(hallEl); if (p && p.catch) p.catch(ios); } catch { ios(); }
         }
         function placeTvFsChip() {
-            const on = tvShown() && !fsEl();
+            const on = tvShown() && fsEl() !== hallEl;      // (the website's room box full screen: still offered, on top of it)
             tvFsChip.hidden = !on;
             if (!on) return;
             const r = tvEl.getBoundingClientRect(), sr = stage.getBoundingClientRect();
