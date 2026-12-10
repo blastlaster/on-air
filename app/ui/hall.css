@@ -364,12 +364,25 @@
 .hall.tv-fs.fs-idle .hall-tvfs-bar { opacity: 0; }
 .hall.tv-fs:not(.fs-chat) .hall-log, .hall.tv-fs:not(.fs-chat) .hall-bar { display: none !important; }
 .hall.tv-fs.fs-chat .hall-log { position: fixed !important; left: auto !important; right: 12px !important; top: 56px !important; bottom: auto !important; width: var(--fs-w, min(300px, 45vw)) !important;
-  height: var(--fs-h, 36vh) !important; max-height: none !important; z-index: 50; background: rgba(0, 0, 0, .6); border-radius: 6px; display: flex !important; }
+  height: var(--fs-h, 36vh) !important; max-height: none !important; z-index: 50; background: rgba(0, 0, 0, .38); border-radius: 6px; display: flex !important; text-shadow: 0 1px 2px #000; }
 .hall.tv-fs.fs-chat .hall-bar { position: fixed !important; left: auto !important; right: 12px !important; top: calc(62px + var(--fs-h, 36vh)) !important; bottom: auto !important;
-  width: var(--fs-w, min(300px, 45vw)) !important; z-index: 50; display: flex !important; background: rgba(0, 0, 0, .6); border-radius: 6px; padding: 4px; box-sizing: border-box; }
+  width: var(--fs-w, min(300px, 45vw)) !important; z-index: 50; display: flex !important; background: rgba(0, 0, 0, .38); border-radius: 6px; padding: 4px; box-sizing: border-box; }
 .hall.tv-fs.fs-chat.fs-left .hall-log, .hall.tv-fs.fs-chat.fs-left .hall-bar { left: 12px !important; right: auto !important; }
 .hall.tv-fs.fs-chat .hall-bar > :not(input):not(.go) { display: none !important; }
 .hall.tv-fs.fs-chat .hall-bar { flex-wrap: nowrap !important; gap: 4px; }
+/* Chat over the picture (hall.js: tvFeedLine): new lines in the top left, a few seconds each; Enter: the box to type in. */
+.hall-tvfeed { display: none; }
+.hall.tv-fs:not(.fs-chat):not(.feed-off) .hall-tvfeed { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; position: fixed; left: 16px; top: 16px; z-index: 45;
+  max-width: min(560px, 50vw); margin: 0; padding: 0; list-style: none; pointer-events: none; }
+.hall.tv-fs.fs-type .hall-tvfeed { top: 62px; }
+.hall-tvfeed > li { background: rgba(0, 0, 0, .32); color: #fff; padding: 3px 9px; border-radius: 5px; font-size: 15px; line-height: 1.35; text-shadow: 0 1px 2px #000, 0 0 4px #000;
+  transition: opacity .9s; overflow-wrap: anywhere; }
+.hall-tvfeed > li.fade { opacity: 0; }
+.hall.tv-fs.fs-type:not(.fs-chat) .hall-bar { display: flex !important; flex-wrap: nowrap !important; gap: 4px; position: fixed !important; left: 16px !important; right: auto !important; top: 16px !important;
+  bottom: auto !important; width: min(420px, 45vw) !important; z-index: 50; background: rgba(0, 0, 0, .38); border-radius: 6px; padding: 4px; box-sizing: border-box; }
+.hall.tv-fs.fs-type:not(.fs-chat) .hall-bar > :not(input):not(.go) { display: none !important; }
+.hall.tv-fs.fs-type .hall-bar input { flex: 1 1 auto; min-width: 0; background: rgba(0, 0, 0, .3); }
+.hall-tvfs-bar [data-fs="feed"]:not(.on) { opacity: .5; }
 .hall.tv-fs.fs-chat .hall-bar input { flex: 1 1 auto; min-width: 0; }
 .hall-tvreq-chip[hidden] { display: none; }
 .hall-acts [data-act].dim { opacity: 0.45; }

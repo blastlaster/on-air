@@ -4823,7 +4823,7 @@
         let tvFsOn = false, tvFsChat = false, tvFsUnread = 0, tvFsIdleT = 0;
         const tvFsBar = document.createElement('div');
         tvFsBar.className = 'hall-tvfs-bar';
-        tvFsBar.innerHTML = tvCtlHtml() + '<button type="button" class="btn" data-fs="chat" title="Chat (Enter)">💬<b hidden></b></button><button type="button" class="btn" data-fs="exit" title="Leave full screen (Esc)">✕</button>';
+        tvFsBar.innerHTML = tvCtlHtml() + '<button type="button" class="btn" data-fs="feed">💭</button><button type="button" class="btn" data-fs="chat" title="The whole chat">💬<b hidden></b></button><button type="button" class="btn" data-fs="exit" title="Leave full screen (Esc)">✕</button>';
         hallEl.appendChild(tvFsBar);
         tvFsBar.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -4831,10 +4831,12 @@
             if (!b) return;
             if (b.dataset.fs === 'exit') return tvFull();
             if (b.dataset.fs === 'sound') return tvSoundToggle();
+            if (b.dataset.fs === 'feed') return tvFeedOn(!tvFeed);
             tvFsChatOn(!tvFsChat);
         });
         function tvFsChatOn(on) {
             tvFsChat = on;
+            if (on) tvFsType(false);
             hallEl.classList.toggle('fs-chat', on);
             if (on) { hallEl.classList.remove('fs-idle'); clearTimeout(tvFsIdleT); tvFsUnread = 0; logEl.scrollTop = logEl.scrollHeight; setTimeout(() => input.focus(), 0); }
             else if (document.activeElement === input) input.blur();
@@ -4861,7 +4863,49 @@
         }
         function paintFsUnread() { const b = tvFsBar.querySelector('b'); b.hidden = !tvFsUnread; b.textContent = tvFsUnread > 9 ? '9+' : String(tvFsUnread); }
         // (New lines while the chat's hidden: counted on 💬.)
-        new MutationObserver((ms) => { if (!tvFsOn || tvFsChat) return; for (const m of ms) tvFsUnread += m.addedNodes.length; paintFsUnread(); }).observe(logEl, { childList: true });
+        /* Chat over the picture (full screen, the whole chat closed): each new line shows a few seconds in the corner
+           opposite the buttons (top left, clear of subtitles), then fades. Enter: a box to type in; Enter again
+           sends it (empty, or Esc: never mind). 💭 turns it off (kept); then new lines are only counted on 💬. */
+        const tvFeedEl = document.createElement('ol');
+        tvFeedEl.className = 'hall-tvfeed';
+        hallEl.appendChild(tvFeedEl);
+        let tvFeed = true, tvTyping = false;
+        try { tvFeed = localStorage.getItem('ltl.hallFsFeed') !== '0'; } catch { /* on */ }
+        function tvFeedOn(on) {
+            tvFeed = on;
+            try { localStorage.setItem('ltl.hallFsFeed', on ? '1' : '0'); } catch { /* full */ }
+            hallEl.classList.toggle('feed-off', !on);
+            const b = tvFsBar.querySelector('[data-fs="feed"]');
+            b.classList.toggle('on', on); b.title = on ? 'Chat over the picture: on (click: off)' : 'Chat over the picture: off (click: on)';
+            if (!on) { tvFeedEl.textContent = ''; tvFsType(false); }
+        }
+        tvFeedOn(tvFeed);
+        function tvFeedLine(li) {
+            const c = li.cloneNode(true);
+            c.querySelectorAll('.hl-when, button').forEach(x => x.remove());
+            tvFeedEl.appendChild(c);
+            while (tvFeedEl.children.length > 6) tvFeedEl.firstChild.remove();
+            setTimeout(() => c.classList.add('fade'), 6000);
+            setTimeout(() => c.remove(), 7000);
+        }
+        function tvFsType(on) {
+            if (on === tvTyping) return;
+            tvTyping = on;
+            hallEl.classList.toggle('fs-type', on);
+            if (on) { tvFsWake(); setTimeout(() => input.focus(), 0); }
+            else if (document.activeElement === input) { input.blur(); hallEl.focus({ preventScroll: true }); }
+        }
+        // (Sent: the box goes away again — after the room's own send has read it.)
+        bar.addEventListener('submit', () => { if (tvTyping) setTimeout(() => tvFsType(false), 0); });
+        new MutationObserver((ms) => {
+            if (!tvFsOn || tvFsChat) return;
+            for (const m of ms) {
+                tvFsUnread += m.addedNodes.length;
+                // (The whole chat drawn again — new emotes, a reconnect — isn't news: only a line or two at a time.)
+                if (tvFeed && m.addedNodes.length <= 3) for (const n of m.addedNodes) if (n.nodeType === 1) tvFeedLine(n);
+            }
+            paintFsUnread();
+        }).observe(logEl, { childList: true });
         function tvFsWake() {
             hallEl.classList.remove('fs-idle');
             clearTimeout(tvFsIdleT);
@@ -4870,7 +4914,11 @@
         hallEl.addEventListener('mousemove', () => { if (tvFsOn) tvFsWake(); });
         hallEl.addEventListener('keydown', (e) => {
             if (!tvFsOn) return;
-            if (e.key === 'Enter' && !tvFsChat) { e.preventDefault(); tvFsChatOn(true); }
+            if (tvTyping) {
+                if (e.key === 'Escape' || (e.key === 'Enter' && !input.value.trim())) { e.preventDefault(); e.stopPropagation(); tvFsType(false); }
+                return;          // (Enter with something typed: the form sends it)
+            }
+            if (e.key === 'Enter' && !tvFsChat) { e.preventDefault(); if (tvFeed) tvFsType(true); else tvFsChatOn(true); }
             else if (e.key === 'Escape' && tvFsChat) { e.preventDefault(); e.stopPropagation(); tvFsChatOn(false); }
         }, true);
         function tvFsChanged() {
@@ -4878,7 +4926,7 @@
             if (on === tvFsOn) return;
             tvFsOn = on;
             hallEl.classList.toggle('tv-fs', on);
-            if (!on) { hallEl.classList.remove('fs-idle'); tvFsChatOn(false); } else { paintTvSound(); tvFsUnread = 0; paintFsUnread(); hallEl.tabIndex = -1; hallEl.focus({ preventScroll: true }); }
+            if (!on) { hallEl.classList.remove('fs-idle'); tvFsChatOn(false); tvFsType(false); tvFeedEl.textContent = ''; } else { paintTvSound(); tvFsUnread = 0; paintFsUnread(); hallEl.tabIndex = -1; hallEl.focus({ preventScroll: true }); }
             tvFsWake();
         }
         listen('fullscreenchange', tvFsChanged);
