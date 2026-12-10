@@ -283,7 +283,7 @@ function frameOptions(id) {
         ...placed(id), minWidth: mw, minHeight: mh,
         frame: false, transparent: true, backgroundColor: '#00000000', hasShadow: false,
         // Transparent windows cannot be resized from their edges; the page has its own grip.
-        resizable: false, maximizable: false, fullscreenable: id === 'tv', minimizable: id === 'radio',
+        resizable: false, maximizable: false, fullscreenable: id === 'tv' || id === 'hall', minimizable: id === 'radio',
         skipTaskbar: id !== 'radio', show: false,
         alwaysOnTop: !!(prefs(id).onTop ?? cfg.ui.onTop),
         title: id === 'radio' ? ((station() && station().name) || 'On Air') : id,
