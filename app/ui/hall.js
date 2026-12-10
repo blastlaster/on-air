@@ -4823,13 +4823,14 @@
         let tvFsOn = false, tvFsChat = false, tvFsUnread = 0, tvFsIdleT = 0;
         const tvFsBar = document.createElement('div');
         tvFsBar.className = 'hall-tvfs-bar';
-        tvFsBar.innerHTML = '<button type="button" class="btn" data-fs="chat" title="Chat (Enter)">💬<b hidden></b></button><button type="button" class="btn" data-fs="exit" title="Leave full screen (Esc)">✕</button>';
+        tvFsBar.innerHTML = tvCtlHtml() + '<button type="button" class="btn" data-fs="chat" title="Chat (Enter)">💬<b hidden></b></button><button type="button" class="btn" data-fs="exit" title="Leave full screen (Esc)">✕</button>';
         hallEl.appendChild(tvFsBar);
         tvFsBar.addEventListener('click', (e) => {
             e.stopPropagation();
             const b = e.target.closest('[data-fs]');
             if (!b) return;
             if (b.dataset.fs === 'exit') return tvFull();
+            if (b.dataset.fs === 'sound') return tvSoundToggle();
             tvFsChatOn(!tvFsChat);
         });
         function tvFsChatOn(on) {
@@ -4877,7 +4878,7 @@
             if (on === tvFsOn) return;
             tvFsOn = on;
             hallEl.classList.toggle('tv-fs', on);
-            if (!on) { hallEl.classList.remove('fs-idle'); tvFsChatOn(false); } else { tvFsUnread = 0; paintFsUnread(); hallEl.tabIndex = -1; hallEl.focus({ preventScroll: true }); }
+            if (!on) { hallEl.classList.remove('fs-idle'); tvFsChatOn(false); } else { paintTvSound(); tvFsUnread = 0; paintFsUnread(); hallEl.tabIndex = -1; hallEl.focus({ preventScroll: true }); }
             tvFsWake();
         }
         listen('fullscreenchange', tvFsChanged);
@@ -4890,7 +4891,41 @@
             if (!go) return ios();                                            // (an iPhone: only the video itself can)
             try { const p = go.call(hallEl); if (p && p.catch) p.catch(ios); } catch { ios(); }
         }
+        /* The movie's sound and its volume, by the picture: on the big screen (just under it) and full screen (the
+           corner's bar). 🔊 the movie / 📻 the radio — the way back to the movie after the radio was started —
+           and the volume, which is the player's own slider (the radio's too: whichever is playing). */
+        function tvCtlHtml() {
+            return '<button type="button" class="btn" data-fs="sound">📻</button>' +
+                '<input type="range" class="hall-tvvol" min="0" max="1" step="0.02" title="Volume" aria-label="Volume">';
+        }
+        const tvCtl = document.createElement('div');
+        tvCtl.className = 'hall-tvctl'; tvCtl.hidden = true; tvCtl.innerHTML = tvCtlHtml();
+        stage.appendChild(tvCtl);
+        tvCtl.addEventListener('click', (e) => { e.stopPropagation(); if (e.target.closest('[data-fs="sound"]')) tvSoundToggle(); });
+        for (const el of [tvCtl, tvFsBar]) {
+            el.addEventListener('input', (e) => { if (e.target.classList.contains('hall-tvvol')) setTvVol(Number(e.target.value)); });
+            el.addEventListener('pointerdown', (e) => e.stopPropagation());
+        }
+        let tvVolLocal = null;      // (a page whose player can't be told the volume: this room's own, till its slider moves)
+        function setTvVol(v) {
+            v = Math.max(0, Math.min(1, v));
+            if (core.setVolume) core.setVolume(v);
+            else { tvVolLocal = v; ytSound(); }
+            paintTvSound();
+        }
+        function tvSoundToggle() { const on = !tvSoundWant; setTvSound(on); tvSoundAuto = false; if (tvOnNow()) tvReqRadio = !on; tvReqSound = false; }
+        function placeTvCtl() {
+            const on = tvShown() && tvBigNow && !tvFsOn;
+            if (on && tvCtl.hidden) { tvCtl.hidden = false; paintTvSound(); }
+            tvCtl.hidden = !on;
+            if (!on) return;
+            const r = tvEl.getBoundingClientRect(), sr = stage.getBoundingClientRect(), w = tvCtl.offsetWidth || 190;
+            const below = r.bottom - sr.top + 6, room = sr.height - below >= 36;
+            const css = { left: Math.round(Math.max(4, r.right - sr.left - w)) + 'px', top: Math.round(room ? below : r.bottom - sr.top - 40) + 'px' };
+            if (tvCtl.style.left !== css.left || tvCtl.style.top !== css.top) Object.assign(tvCtl.style, css);
+        }
         function placeTvFsChip() {
+            placeTvCtl();
             const on = tvShown() && fsEl() !== hallEl;      // (the website's room box full screen: still offered, on top of it)
             tvFsChip.hidden = !on;
             if (!on) return;
@@ -4934,10 +4969,11 @@
         }
         /** The player's volume slider (the radio's), which the TV follows too: whichever is playing. */
         function tvVol() {
+            if (tvVolLocal != null) return tvVolLocal;
             const v = (core.state || {}).volume;
             return v == null || v === '' || !isFinite(Number(v)) ? 0.8 : Math.max(0, Math.min(1, Number(v)));
         }
-        let tvVolWas = null;
+        let tvVolWas = null, tvStateVol = null;
         function ytSound() {
             tvVolWas = tvVol();
             const vol = tvVol();
@@ -4996,11 +5032,22 @@
             if (b) { b.hidden = !tvVid; b.classList.toggle('on', tvSound); b.title = tvSound ? 'Back to the radio' : 'Listen to FunpostTV (the radio stops)'; }
             const w = watchEl.querySelector('[data-w="sound"]');
             if (w) { w.classList.toggle('on', tvSound); w.textContent = tvSound ? '🔊' : '📻'; w.title = tvSound ? 'FunpostTV’s sound (click: the radio)' : 'The radio (click: FunpostTV’s sound)'; }
+            // (The movie's own controls: big screen and full screen.)
+            for (const el of box.querySelectorAll('.hall-tvctl, .hall-tvfs-bar')) {
+                const s = el.querySelector('[data-fs="sound"]'), r = el.querySelector('.hall-tvvol');
+                if (s) { s.classList.toggle('on', tvSound); s.textContent = tvSound ? '🔊' : '📻'; s.title = tvSound ? 'The movie’s sound (click: the radio instead)' : 'The radio’s on (click: the movie’s sound)'; }
+                if (r && document.activeElement !== r) r.value = String(tvVol());
+            }
         }
         // The radio started again (its play button): that's the radio wanted, not the TV.
         sub('state', (st) => {
             if (tvSound && !tvRadioStopping && st && st.playing) { radioWas = false; tvSound = false; tvSoundWant = false; tvSoundAuto = false; ytSound(); paintTvSound(); }
-            else if (tvSound && tvVid && tvVol() !== tvVolWas) ytSound();          // the slider moved: the TV follows
+            else {
+                const sv = st && st.volume;
+                if (sv != null && sv !== tvStateVol) { tvStateVol = sv; tvVolLocal = null; }      // the player's own slider moved: that's the volume
+                if (tvSound && tvVid && tvVol() !== tvVolWas) ytSound();          // the slider moved: the TV follows
+                paintTvSound();
+            }
         }, window);
         offs.push(() => { if (tvSound) { tvSoundWant = false; tvVid = ''; setTvSound(false); } });
         /* What plays on the screen (a request, or FunpostTV's own video) runs whatever the room is doing: Burgertime,
@@ -5104,10 +5151,13 @@
             if (tvBigNow) {
                 // Big (a show): as large as the stage allows, its own shape, a little above the middle.
                 const v = tvEl.querySelector('video'), ar = v && v.videoWidth ? v.videoWidth / v.videoHeight : 16 / 9;
-                const sw = stage.clientWidth, sh = stage.clientHeight;
+                // (Beside the chat when it's docked at a side, not over it; a floating chat sits over the picture.)
+                const dock = !logBox.hidden && logBox.classList.contains('docked') ? logBox.offsetWidth : 0;
+                const x0 = dock && logBox.classList.contains('at-left') ? dock : 0;
+                const sw = stage.clientWidth - dock, sh = stage.clientHeight;
                 let w = sw * 0.94, h = w / ar;
                 if (h > sh * 0.82) { h = sh * 0.82; w = h * ar; }
-                const css = 'left:' + Math.round((sw - w) / 2) + 'px;top:' + Math.round(Math.max(6, (sh - h) * 0.3)) + 'px;width:' + Math.round(w) + 'px;height:' + Math.round(h) + 'px';
+                const css = 'left:' + Math.round(x0 + (sw - w) / 2) + 'px;top:' + Math.round(Math.max(6, (sh - h) * 0.3)) + 'px;width:' + Math.round(w) + 'px;height:' + Math.round(h) + 'px';
                 if (tvEl.style.cssText !== css) tvEl.style.cssText = css;
                 return true;
             }

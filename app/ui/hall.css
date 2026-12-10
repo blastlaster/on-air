@@ -340,7 +340,8 @@
 /* A show (big screen): the room steps out; the stars behind the video (hall.js: showStars). */
 .hall-stage.tv-show { background: radial-gradient(ellipse at 30% 20%, rgba(90, 50, 140, .35), transparent 60%), radial-gradient(ellipse at 80% 85%, rgba(30, 60, 130, .3), transparent 55%), var(--hall-stars, none) 0 0 / 512px 512px repeat, #05040c; }
 .hall-stage.tv-show canvas, .hall-stage.tv-show .hall-tvreq, .hall-stage.tv-show .hall-tvreq-chip { visibility: hidden; }
-.hall.tv-show .hall-acts, .hall.tv-show .hall-emoji, .hall.tv-show .hall-pop { display: none !important; }      /* (the room's own buttons: nothing to do them to) */
+.hall.tv-show .hall-acts, .hall.tv-show .hall-emoji, .hall.tv-show .hall-pop { display: none !important; }
+.hall.tv-show .hall-log { z-index: 4; }          /* (floating: over the picture; docked: the picture sits beside it) */      /* (the room's own buttons: nothing to do them to) */
 /* FunpostTV full screen (the whole room box, hall.js: tvFull): the video fills it; the chat floats over the right
    when 💬 asks for it; the corner buttons and the pointer fade when the mouse is still. */
 .hall.tv-fs { background: #000; }
@@ -348,6 +349,13 @@
   opacity: 1 !important; border-radius: 0; box-shadow: none; z-index: 40; pointer-events: auto; }
 .hall.tv-fs .hall-tvfs-chip, .hall.tv-fs .hall-watch { display: none !important; }
 .hall-tvfs-bar { display: none; }
+/* The movie's sound and volume (hall.js: tvCtlHtml): under the big screen, and in full screen's corner bar. */
+.hall-tvctl { position: absolute; z-index: 5; display: flex; align-items: center; gap: 6px; padding: 3px 8px 3px 3px; border-radius: 6px; background: rgba(0, 0, 0, .55); }
+.hall-tvctl[hidden] { display: none; }
+.hall-tvctl .btn, .hall-tvfs-bar [data-fs="sound"] { font-size: 15px; padding: 2px 8px; }
+.hall-tvvol { width: 120px; accent-color: #ff3d6e; cursor: pointer; }
+.hall.tv-fs .hall-tvfs-bar { align-items: center; }
+.hall.tv-fs .hall-tvfs-bar .hall-tvvol { width: 110px; }
 .hall.tv-fs .hall-tvfs-bar { display: flex; gap: 6px; position: fixed; top: 12px; right: 12px; z-index: 60; transition: opacity .4s; }
 .hall.tv-fs .hall-tvfs-bar .btn { position: relative; font-size: 16px; padding: 4px 9px; background: rgba(0, 0, 0, .55); }
 .hall-tvfs-bar b { position: absolute; top: -6px; right: -6px; min-width: 16px; padding: 0 4px; border-radius: 8px; background: #ff3d6e; color: #fff; font-size: 10px; line-height: 16px; }
