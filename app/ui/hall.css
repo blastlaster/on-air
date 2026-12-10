@@ -341,9 +341,26 @@
 .hall-stage.tv-show { background: radial-gradient(ellipse at 30% 20%, rgba(90, 50, 140, .35), transparent 60%), radial-gradient(ellipse at 80% 85%, rgba(30, 60, 130, .3), transparent 55%), var(--hall-stars, none) 0 0 / 512px 512px repeat, #05040c; }
 .hall-stage.tv-show canvas, .hall-stage.tv-show .hall-tvreq, .hall-stage.tv-show .hall-tvreq-chip { visibility: hidden; }
 .hall.tv-show .hall-acts, .hall.tv-show .hall-emoji, .hall.tv-show .hall-pop { display: none !important; }      /* (the room's own buttons: nothing to do them to) */
-/* Full screen: the whole screen, whatever the room had it bent into. */
-.hall-tv:fullscreen { left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; transform: none !important; opacity: 1 !important; border-radius: 0; box-shadow: none; }
-.hall-tv:-webkit-full-screen { left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; transform: none !important; opacity: 1 !important; }
+/* FunpostTV full screen (the whole room box, hall.js: tvFull): the video fills it; the chat floats over the right
+   when 💬 asks for it; the corner buttons and the pointer fade when the mouse is still. */
+.hall.tv-fs { background: #000; }
+.hall.tv-fs .hall-tv { position: fixed !important; left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; transform: none !important;
+  opacity: 1 !important; border-radius: 0; box-shadow: none; z-index: 40; pointer-events: auto; }
+.hall.tv-fs .hall-tvfs-chip, .hall.tv-fs .hall-watch { display: none !important; }
+.hall-tvfs-bar { display: none; }
+.hall.tv-fs .hall-tvfs-bar { display: flex; gap: 6px; position: fixed; top: 12px; right: 12px; z-index: 60; transition: opacity .4s; }
+.hall.tv-fs .hall-tvfs-bar .btn { position: relative; font-size: 16px; padding: 4px 9px; background: rgba(0, 0, 0, .55); }
+.hall-tvfs-bar b { position: absolute; top: -6px; right: -6px; min-width: 16px; padding: 0 4px; border-radius: 8px; background: #ff3d6e; color: #fff; font-size: 10px; line-height: 16px; }
+.hall-tvfs-bar b[hidden] { display: none; }
+.hall.tv-fs.fs-idle { cursor: none; }
+.hall.tv-fs.fs-idle .hall-tvfs-bar { opacity: 0; }
+.hall.tv-fs:not(.fs-chat) .hall-log, .hall.tv-fs:not(.fs-chat) .hall-bar { display: none !important; }
+.hall.tv-fs.fs-chat .hall-log { position: fixed !important; left: auto !important; right: 12px !important; top: 56px !important; bottom: 62px !important; width: min(340px, 40vw) !important; height: auto !important;
+  max-height: none !important; z-index: 50; background: rgba(0, 0, 0, .6); border-radius: 6px; display: flex !important; }
+.hall.tv-fs.fs-chat .hall-bar { position: fixed !important; left: auto !important; right: 12px !important; bottom: 12px !important; top: auto !important; width: min(340px, 40vw) !important; z-index: 50;
+  display: flex !important; background: rgba(0, 0, 0, .6); border-radius: 6px; padding: 4px; }
+.hall.tv-fs.fs-chat .hall-bar > :not(input):not(.go) { display: none !important; }
+.hall.tv-fs.fs-chat .hall-bar input { flex: 1 1 auto; min-width: 0; }
 .hall-tvreq-chip[hidden] { display: none; }
 .hall-acts [data-act].dim { opacity: 0.45; }
 /* A phone on its side (hall.js layoutLand; listen.js marks the page .hall-landscape): the room fills the screen and the rest

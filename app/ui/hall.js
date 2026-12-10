@@ -4816,13 +4816,59 @@
         tvEl.addEventListener('dblclick', (e) => { e.stopPropagation(); tvFull(); });
         tvEl.addEventListener('click', (e) => e.stopPropagation());          // (big: a click on the picture isn't a walk under it)
         const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+        /* Full screen is the whole room box (so the chat can come along): the video fills it, the room isn't drawn,
+           and the chat floats over the right-hand side when you want it — 💬 on the corner (or Enter: say
+           something), hidden again with 💬 (Esc leaves full screen: the browser's own key). The buttons and the pointer fade when the mouse is still. */
+        let tvFsOn = false, tvFsChat = false, tvFsUnread = 0, tvFsIdleT = 0;
+        const tvFsBar = document.createElement('div');
+        tvFsBar.className = 'hall-tvfs-bar';
+        tvFsBar.innerHTML = '<button type="button" class="btn" data-fs="chat" title="Chat (Enter)">💬<b hidden></b></button><button type="button" class="btn" data-fs="exit" title="Leave full screen (Esc)">✕</button>';
+        hallEl.appendChild(tvFsBar);
+        tvFsBar.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const b = e.target.closest('[data-fs]');
+            if (!b) return;
+            if (b.dataset.fs === 'exit') return tvFull();
+            tvFsChatOn(!tvFsChat);
+        });
+        function tvFsChatOn(on) {
+            tvFsChat = on;
+            hallEl.classList.toggle('fs-chat', on);
+            if (on) { tvFsUnread = 0; logEl.scrollTop = logEl.scrollHeight; setTimeout(() => input.focus(), 0); }
+            else if (document.activeElement === input) input.blur();
+            paintFsUnread();
+        }
+        function paintFsUnread() { const b = tvFsBar.querySelector('b'); b.hidden = !tvFsUnread; b.textContent = tvFsUnread > 9 ? '9+' : String(tvFsUnread); }
+        // (New lines while the chat's hidden: counted on 💬.)
+        new MutationObserver((ms) => { if (!tvFsOn || tvFsChat) return; for (const m of ms) tvFsUnread += m.addedNodes.length; paintFsUnread(); }).observe(logEl, { childList: true });
+        function tvFsWake() {
+            hallEl.classList.remove('fs-idle');
+            clearTimeout(tvFsIdleT);
+            if (tvFsOn) tvFsIdleT = setTimeout(() => { if (!tvFsChat) hallEl.classList.add('fs-idle'); }, 2500);
+        }
+        hallEl.addEventListener('mousemove', () => { if (tvFsOn) tvFsWake(); });
+        hallEl.addEventListener('keydown', (e) => {
+            if (!tvFsOn) return;
+            if (e.key === 'Enter' && !tvFsChat) { e.preventDefault(); tvFsChatOn(true); }
+            else if (e.key === 'Escape' && tvFsChat) { e.preventDefault(); e.stopPropagation(); tvFsChatOn(false); }
+        }, true);
+        function tvFsChanged() {
+            const on = fsEl() === hallEl;
+            if (on === tvFsOn) return;
+            tvFsOn = on;
+            hallEl.classList.toggle('tv-fs', on);
+            if (!on) { hallEl.classList.remove('fs-idle'); tvFsChatOn(false); } else { tvFsUnread = 0; paintFsUnread(); hallEl.tabIndex = -1; hallEl.focus({ preventScroll: true }); }
+            tvFsWake();
+        }
+        listen('fullscreenchange', tvFsChanged);
+        listen('webkitfullscreenchange', tvFsChanged);
         function tvFull() {
-            if (fsEl() === tvEl) return (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+            if (fsEl() === hallEl) return (document.exitFullscreen || document.webkitExitFullscreen).call(document);
             const v = tvEl.querySelector('video');
             const ios = () => { if (v && v.webkitEnterFullscreen) try { v.webkitEnterFullscreen(); } catch { /* no */ } };
-            const go = tvEl.requestFullscreen || tvEl.webkitRequestFullscreen;
+            const go = hallEl.requestFullscreen || hallEl.webkitRequestFullscreen;
             if (!go) return ios();                                            // (an iPhone: only the video itself can)
-            try { const p = go.call(tvEl); if (p && p.catch) p.catch(ios); } catch { ios(); }
+            try { const p = go.call(hallEl); if (p && p.catch) p.catch(ios); } catch { ios(); }
         }
         function placeTvFsChip() {
             const on = tvShown() && !fsEl();
@@ -5000,7 +5046,7 @@
             if (want !== tvVid) {
                 const had = !!tvVid;
                 tvVid = want; tvPaused = false;
-                if (fsEl() === tvEl && !want) try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch { /* not full screen */ }
+                if (fsEl() === hallEl && !want) try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch { /* not full screen */ }
                 tvEl.innerHTML = !want ? '' : src
                     // One of the host's own files, from the station (the time it's at: tvKeep).
                     ? '<video src="' + esc(src) + '#t=' + Math.max(0, start || 0).toFixed(1) + '" autoplay muted playsinline preload="auto" disablepictureinpicture tabindex="-1" aria-label="FunpostTV"></video>'
@@ -5097,7 +5143,7 @@
             tvNow = !!tv;
             // Big screen (a show): only the video, on a still starry sky — the room isn't drawn at all meanwhile
             // (nothing to see behind it, and the computer's free to play the video smoothly).
-            const show = !!tv && tvBigNow;
+            const show = !!tv && (tvBigNow || tvFsOn);
             if (show !== tvShowOn) { tvShowOn = show; if (show) showStars(); stage.classList.toggle('tv-show', show); stage.parentNode.classList.toggle('tv-show', show); }
             if (show) { placeTvReqChip(); return; }
             if (watch) {
