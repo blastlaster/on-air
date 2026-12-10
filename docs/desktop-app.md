@@ -174,7 +174,7 @@ show from his desk. Up to 40 people at once (the host can change that).
   The host can also show their own video files there; for a show they fill most of the stage (*big
   screen*), beside the chat, with **🔊/📻** (the movie's sound or the radio) and a volume slider just under
   the picture (in full screen, in the corner's bar). In full screen new chat messages float over the top left
-  for a few seconds and fade; Enter opens a box to type in, Enter again sends; **💭** turns that off. **⛶** on the screen's corner (or on the watching bar, or a double-click on the big screen)
+  for a few seconds and fade; Enter opens a box to type in, just under the newest message, Enter again sends; **💭** turns that off. **⛶** on the screen's corner (or on the watching bar, or a double-click on the big screen)
   puts FunpostTV full screen; Esc comes back. Full screen, **💬** in the corner (or Enter) brings the chat up
   over the right of the video to read and type (again: hidden; it counts new messages meanwhile); its ⇄ puts
   it on the other side, – and + make it smaller or bigger (from the top down, so subtitles stay clear); **✕** leaves.

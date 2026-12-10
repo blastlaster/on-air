@@ -374,7 +374,6 @@
 .hall-tvfeed { display: none; }
 .hall.tv-fs:not(.fs-chat):not(.feed-off) .hall-tvfeed { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; position: fixed; left: 16px; top: 16px; z-index: 45;
   max-width: min(560px, 50vw); margin: 0; padding: 0; list-style: none; pointer-events: none; }
-.hall.tv-fs.fs-type .hall-tvfeed { top: 62px; }
 .hall-tvfeed > li { background: rgba(0, 0, 0, .32); color: #fff; padding: 3px 9px; border-radius: 5px; font-size: 15px; line-height: 1.35; text-shadow: 0 1px 2px #000, 0 0 4px #000;
   transition: opacity .9s; overflow-wrap: anywhere; }
 .hall-tvfeed > li.fade { opacity: 0; }

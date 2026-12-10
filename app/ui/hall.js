@@ -4888,12 +4888,20 @@
             setTimeout(() => c.classList.add('fade'), 6000);
             setTimeout(() => c.remove(), 7000);
         }
+        // (The box to type in sits just under the newest line, following the stack as lines come and go.)
+        function tvTypeAt() {
+            const last = tvFeed && tvFeedEl.lastElementChild;
+            const y = last ? Math.round(last.getBoundingClientRect().bottom + 8) : 16;
+            bar.style.setProperty('top', y + 'px', 'important');
+        }
+        new MutationObserver(() => { if (tvTyping) tvTypeAt(); }).observe(tvFeedEl, { childList: true });
         function tvFsType(on) {
             if (on === tvTyping) return;
             tvTyping = on;
             hallEl.classList.toggle('fs-type', on);
-            if (on) { tvFsWake(); setTimeout(() => input.focus(), 0); }
-            else if (document.activeElement === input) { input.blur(); hallEl.focus({ preventScroll: true }); }
+            if (on) { tvTypeAt(); tvFsWake(); setTimeout(() => input.focus(), 0); return; }
+            bar.style.removeProperty('top');
+            if (document.activeElement === input) { input.blur(); hallEl.focus({ preventScroll: true }); }
         }
         // (Sent: the box goes away again — after the room's own send has read it.)
         bar.addEventListener('submit', () => { if (tvTyping) setTimeout(() => tvFsType(false), 0); });
