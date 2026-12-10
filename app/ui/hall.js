@@ -4954,7 +4954,7 @@
             el.addEventListener('input', (e) => { if (e.target.classList.contains('hall-tvvol')) setTvVol(Number(e.target.value)); });
             el.addEventListener('pointerdown', (e) => e.stopPropagation());
         }
-        let tvVolLocal = null;      // (a page whose player can't be told the volume: this room's own, till its slider moves)
+        let tvVolLocal = null, tvArea = null;      // (a page whose player can't be told the volume: this room's own, till its slider moves)
         function setTvVol(v) {
             v = Math.max(0, Math.min(1, v));
             if (core.setVolume) core.setVolume(v);
@@ -4968,7 +4968,7 @@
             tvCtl.hidden = !on;
             if (!on) return;
             const r = tvEl.getBoundingClientRect(), sr = stage.getBoundingClientRect(), w = tvCtl.offsetWidth || 190;
-            const below = r.bottom - sr.top + 6, room = sr.height - below >= 36;
+            const below = r.bottom - sr.top + 6, room = (tvArea ? tvArea.bottom : sr.height) - below >= 36;
             const css = { left: Math.round(Math.max(4, r.right - sr.left - w)) + 'px', top: Math.round(room ? below : r.bottom - sr.top - 40) + 'px' };
             if (tvCtl.style.left !== css.left || tvCtl.style.top !== css.top) Object.assign(tvCtl.style, css);
         }
@@ -5199,13 +5199,26 @@
             if (tvBigNow) {
                 // Big (a show): as large as the stage allows, its own shape, a little above the middle.
                 const v = tvEl.querySelector('video'), ar = v && v.videoWidth ? v.videoWidth / v.videoHeight : 16 / 9;
-                // (Beside the chat when it's docked at a side, not over it; a floating chat sits over the picture.)
-                const dock = !logBox.hidden && logBox.classList.contains('docked') ? logBox.offsetWidth : 0;
-                const x0 = dock && logBox.classList.contains('at-left') ? dock : 0;
-                const sw = stage.clientWidth - dock, sh = stage.clientHeight;
+                // Clear of a docked chat: beside it when it's at a side, above it when it fills the bottom (an upright
+                // phone). A floating chat sits over the picture. Room under the picture for its sound strip.
+                let x0 = 0, y0 = 0, sw = stage.clientWidth, sh = stage.clientHeight;
+                if (!logBox.hidden && !logBox.classList.contains('floating')) {
+                    const L = logBox.getBoundingClientRect(), S = stage.getBoundingClientRect();
+                    const l = Math.max(L.left, S.left), r = Math.min(L.right, S.right), t = Math.max(L.top, S.top), b = Math.min(L.bottom, S.bottom);
+                    if (r > l && b > t) {
+                        if (r - l >= S.width * 0.6) {           // across the stage: above or below it
+                            if (t - S.top >= S.bottom - b) sh = t - S.top; else { y0 = b - S.top; sh = S.bottom - b; }
+                        } else if (l - S.left > S.right - r) sw = l - S.left;
+                        else { x0 = r - S.left; sw = S.right - r; }
+                    }
+                }
+                tvArea = { top: y0, bottom: y0 + sh };
+                const strip = 40;
                 let w = sw * 0.94, h = w / ar;
-                if (h > sh * 0.82) { h = sh * 0.82; w = h * ar; }
-                const css = 'left:' + Math.round(x0 + (sw - w) / 2) + 'px;top:' + Math.round(Math.max(6, (sh - h) * 0.3)) + 'px;width:' + Math.round(w) + 'px;height:' + Math.round(h) + 'px';
+                const hMax = (sh < 400 ? sh * 0.94 : sh * 0.82) - strip;
+                if (h > hMax) { h = Math.max(60, hMax); w = h * ar; }
+                if (w > sw * 0.98) { w = sw * 0.98; h = w / ar; }
+                const css = 'left:' + Math.round(x0 + (sw - w) / 2) + 'px;top:' + Math.round(y0 + Math.max(6, (sh - h - strip) * 0.4)) + 'px;width:' + Math.round(w) + 'px;height:' + Math.round(h) + 'px';
                 if (tvEl.style.cssText !== css) tvEl.style.cssText = css;
                 return true;
             }
