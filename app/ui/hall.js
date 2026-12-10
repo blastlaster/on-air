@@ -880,6 +880,7 @@
         $('.hall-log-top', logBox).addEventListener('click', (e) => {
             const mv = e.target.closest('[data-chatmove]'), sz = e.target.closest('[data-chatsize]');
             if (!mv && !sz) return;
+            if (tvFsOn) return tvFsChatMove(!!mv, sz ? Number(sz.dataset.chatsize) : 0);      // FunpostTV full screen: its own place and size
             if (mv && isLand()) {                                    // on its side the chat always floats: just the other side (the same kind of place)
                 chatPos = { right: 'left', left: 'right', floatL: 'floatR', floatR: 'floatL' }[chatPos] || 'left';
                 U.toast(chatPos === 'left' || chatPos === 'floatL' ? 'Chat on the left' : 'Chat on the right');
@@ -4834,9 +4835,28 @@
         function tvFsChatOn(on) {
             tvFsChat = on;
             hallEl.classList.toggle('fs-chat', on);
-            if (on) { tvFsUnread = 0; logEl.scrollTop = logEl.scrollHeight; setTimeout(() => input.focus(), 0); }
+            if (on) { hallEl.classList.remove('fs-idle'); clearTimeout(tvFsIdleT); tvFsUnread = 0; logEl.scrollTop = logEl.scrollHeight; setTimeout(() => input.focus(), 0); }
             else if (document.activeElement === input) input.blur();
             paintFsUnread();
+        }
+        /* Over the video the chat has its own place and size (kept): ⇄ the other side, – + smaller or bigger, from the
+           top down, the box to type in just under it — the bottom of the picture (subtitles) stays clear. */
+        const FS_SIZES = [[220, 18], [260, 26], [300, 36], [340, 46], [400, 58], [460, 72]];      // [width px, height vh]
+        let fsSide = 'right', fsSize = 2;
+        try { fsSide = localStorage.getItem('ltl.hallFsSide') === 'left' ? 'left' : 'right'; fsSize = Math.max(0, Math.min(5, Number(localStorage.getItem('ltl.hallFsSize') ?? 2) || 0)); } catch { /* defaults */ }
+        function tvFsChatPlace() {
+            const [w, h] = FS_SIZES[fsSize];
+            hallEl.classList.toggle('fs-left', fsSide === 'left');
+            hallEl.style.setProperty('--fs-w', 'min(' + w + 'px, 45vw)');
+            hallEl.style.setProperty('--fs-h', h + 'vh');
+        }
+        tvFsChatPlace();
+        function tvFsChatMove(move, by) {
+            if (move) fsSide = fsSide === 'right' ? 'left' : 'right';
+            if (by) fsSize = Math.max(0, Math.min(FS_SIZES.length - 1, fsSize + by));
+            try { localStorage.setItem('ltl.hallFsSide', fsSide); localStorage.setItem('ltl.hallFsSize', String(fsSize)); } catch { /* full */ }
+            tvFsChatPlace();
+            logEl.scrollTop = logEl.scrollHeight;
         }
         function paintFsUnread() { const b = tvFsBar.querySelector('b'); b.hidden = !tvFsUnread; b.textContent = tvFsUnread > 9 ? '9+' : String(tvFsUnread); }
         // (New lines while the chat's hidden: counted on 💬.)
