@@ -4990,7 +4990,7 @@
         function tvWant() {
             const st = core.state || {}, reqNow = tvLook();
             if (!joined) return null;
-            if (reqNow) return { vid: reqNow.vid, src: reqNow.src ? engineBase() + reqNow.src : '', key: 'req:' + reqNow.id, paused: !!reqNow.paused, big: !!reqNow.big,
+            if (reqNow) return { vid: reqNow.vid, src: reqNow.src ? engineBase() + reqNow.src : '', key: 'req:' + reqNow.id, paused: !!reqNow.paused, big: !!reqNow.big, seek: reqNow.seek || 0,
                 start: reqNow.live ? 0 : reqNow.ago / 1000 + (reqNow.paused ? 0 : now() - tvqAt) };
             if (air.screen === 'tv' && st.tv && st.tv.live && st.tv.videoId) return { vid: st.tv.videoId, key: st.tv.videoId, start: 0 };
             return null;
@@ -5019,9 +5019,17 @@
             }
             stage.style.setProperty('--hall-stars', 'url(' + c.toDataURL() + ')');
         }
+        let tvSeekKey = '', tvSeekSeen = 0;
         function tvKeep(w) {
             const paused = !!(w && w.paused);
             const v = tvEl.querySelector('video');
+            // The host moved it (the studio's bar, ⏪ ⏩, a bookmark): everyone there now, whatever the drift.
+            if (w && w.key !== tvSeekKey) { tvSeekKey = w.key; tvSeekSeen = w.seek; }
+            else if (w && w.seek !== tvSeekSeen) {
+                tvSeekSeen = w.seek; tvSeekAt = now();
+                if (v) { try { v.currentTime = Math.max(0, w.start); } catch { /* not ready: caught up below */ } }
+                else if (w.vid) ytCmd('seekTo', [Math.floor(w.start), true]);
+            }
             if (v && w) {
                 const at = Math.max(0, Math.min(w.start, (v.duration || Infinity) - 0.2));
                 if (paused) { if (!v.paused) v.pause(); if (v.readyState >= 1 && !v.seeking && Math.abs(v.currentTime - at) > 0.5) v.currentTime = at; }
