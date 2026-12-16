@@ -1017,6 +1017,9 @@ body, #background { background: ${p.bg} !important; color: ${p.text} !important;
             '<section><h3>Alerts</h3><label><input type="checkbox" data-ui="alerts"> Tell me when the station goes live, and when the host sends a 📣 Ping</label>' +
                 '<label><input type="checkbox" data-ui="chatSound"> A sound for new chat messages (🔔 in the Chat window does the same)</label>' +
                 '<label><input type="checkbox" data-ui="openAtLogin"> Start with the computer, quietly in the tray</label></section>' +
+            '<section><h3>Discord</h3><label><input type="checkbox" data-ui="discordMode"> Discord mode: my Discord profile says what I’m listening to, with Tune in and Call in buttons</label>' +
+                '<label><input type="checkbox" data-ui="discordHost"> I host this station: say “Hosting on …” while it’s live</label>' +
+                '<p class="hint">Needs the Discord app open on this computer, and a station that has set up Discord.</p></section>' +
             '<section><h3>Album downloads</h3><p class="dl-dir"></p><div class="row"><button type="button" class="btn" data-dl="pick">Change folder…</button><button type="button" class="btn" data-dl="open">Open folder</button></div>' +
                 '<label><input type="checkbox" data-ui="askWhere"> Ask where to save each time</label>' +
                 '<label><input type="checkbox" data-ui="lossless"> Lossless (FLAC or WAV) when the album has it — much bigger</label></section>' +
@@ -1032,7 +1035,7 @@ body, #background { background: ${p.bg} !important; color: ${p.text} !important;
             box.querySelectorAll('[data-skin]').forEach(b => b.classList.toggle('on', b.dataset.skin === (hol ? hol.skin : ui.skin || '')));
             box.querySelectorAll('.seg').forEach(g => g.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === (ui[g.dataset.set] || (g.dataset.set === 'fx' ? 'simple' : 'normal')))));
             box.querySelectorAll('[data-el]').forEach(c => { c.checked = !ui.off.includes(c.dataset.el); });
-            const v = { onTop: ui.onTop, hideWithRadio: ui.hideWithRadio, bannerInRadio: ui.bannerInRadio, sideLeft: ui.side === 'left', boardAsk: !ui.boardOk, alerts: i.alerts, openAtLogin: i.openAtLogin, askWhere: ui.askWhere, lossless: ui.lossless, updates: i.updates, holidays: ui.holidays !== false, chatSound: !!ui.chatSound };
+            const v = { onTop: ui.onTop, hideWithRadio: ui.hideWithRadio, bannerInRadio: ui.bannerInRadio, sideLeft: ui.side === 'left', boardAsk: !ui.boardOk, alerts: i.alerts, openAtLogin: i.openAtLogin, askWhere: ui.askWhere, lossless: ui.lossless, updates: i.updates, holidays: ui.holidays !== false, chatSound: !!ui.chatSound, discordMode: !!ui.discordMode, discordHost: !!ui.discordHost };
             box.querySelectorAll('[data-ui]').forEach(c => { c.checked = !!v[c.dataset.ui]; });
             $('.dl-dir', box).innerHTML = 'Albums go to <b>' + esc(i.downloads) + '</b>';
             $('.st', box).textContent = (i.station ? i.station.name + ' — ' + i.station.pageUrl : 'No station') + ' · On Air ' + i.version;

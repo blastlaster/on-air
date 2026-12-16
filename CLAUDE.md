@@ -156,7 +156,8 @@ unless noted.
                "banner": { "on": true, "items": ["…"], "color": "#…", "speed": 1, "font": "block", "effect": "none", "caps": false },
                "tv": { "live": false, "videoId": "", "title": "" },
                "events": [{ "title": "…", "url": "https://…", "note": "" }],
-               "panel": { "api": "https://…/api/v2", "server": 1, "requests": true } },
+               "panel": { "api": "https://…/api/v2", "server": 1, "requests": true },
+               "discord": { "appId": "…", "tuneIn": "https://…", "callIn": "", "invite": "" } },
   "history": [{ "title": "…", "artist": "…", "requestedBy": "", "at": 0, "art": "" }],
   "onAir": [{ "name": "…", "lane": "host|cohost|caller", "color": "#…" }],
   "green": true,
@@ -184,6 +185,11 @@ unless noted.
   (`/history/`, `/channels/`, `/forecast/`, `/music/{id}/like|dislike/`,
   `/track_requests/`) the app uses directly while the engine is off. Use `null`
   if there isn't one.
+- `discord` (optional): for the app's Discord mode (Rich Presence). `appId` is
+  the Discord application to show as (its name is what "Listening to …" says);
+  `tuneIn` and `callIn` become the activity's buttons (`callIn` `""` while the
+  lines are closed); `invite` is the station's Discord server invite, if any.
+  Nothing in it is secret. `null` when the station hasn't set up Discord.
 - `green`: this engine serves green threads at `/green/api/` (§4.7).
 - `ping`: the host's latest 📣 Ping, kept for an hour (§4.6).
 - `skip` (optional): a vote to skip the AutoDJ song. `on` only off air, while

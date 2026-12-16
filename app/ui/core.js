@@ -341,7 +341,11 @@
             emit('state', S);
         }
         // The tray says the same.
-        const st = { live: onAir, dj: who, now: main, sub, playing: player.playing };
+        const st = { live: onAir, dj: who, now: main, sub, playing: player.playing,
+            // For Discord mode (app/discord-presence.js): the station's Discord application and links, and what's on.
+            station: station.name || '', show: live ? (status.show || '') : '', since: live ? (status.since || 0) : 0,
+            track: track ? [track.artist, track.title].filter(Boolean).join(' — ') : '', listeners: typeof n === 'number' ? n : null,
+            discord: station.discord && typeof station.discord === 'object' ? station.discord : null };
         const k = JSON.stringify(st);
         if (k !== lastStatusKey) { lastStatusKey = k; app.status(st); }
     }

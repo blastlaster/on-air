@@ -372,9 +372,24 @@ folder, or asks each time.
 | **Windows** | Which windows exist at all (switched off, its button leaves the radio); new windows on top of other programs; minimising the radio tucks the others away; the LED sign in the radio; buttons on the left; the board's 18+ warning. |
 | **Updates** | Get new versions by themselves; *Check now*; *Restart to update* when one is ready; release notes. |
 | **Alerts** | Live alerts and pings; start with the computer, quietly in the tray. |
+| **Discord** | [Discord mode](#discord-mode): your Discord profile shows what you're listening to; and, for the station's host, "Hosting on …" while live. |
 | **Album downloads** | The folder; ask each time; lossless when available. |
 | **You** | Your name — used in chat, on calls, and in the community chat room. |
 | **Station** | Which station, and **Stations…** to add, switch or set icons. |
+
+## Discord mode
+
+Settings → **Discord**. With **Discord mode** on, your Discord profile says what
+you're listening to while the radio plays ("Listening to …", the song, and
+AutoDJ or who's live), with a **Tune in** button and, while the lines are open,
+**Call in**. **I host this station** shows "Hosting on … · the show" with the
+song and how many are listening, for as long as the station is live (playing or
+not). Both are off until you switch them on.
+
+It needs the Discord desktop app running on the same computer (the app talks to
+it there, nothing else), and a station that has set up Discord (it publishes
+which Discord application to show as). Others see the buttons; Discord doesn't
+show you your own.
 
 ## The tray
 
@@ -432,6 +447,7 @@ station that runs them elsewhere names it as
 - Only the app's own pages may use the microphone — for calls and voicemail — and only for audio.
 - The board keeps its own cookies, apart from the rest of the app.
 - Your Interface level follows a private key the app makes for you. It goes only to the station's green threads, never into a page or a link.
+- Discord mode talks only to the Discord app on your own computer, and only while it's switched on.
 
 ## Trouble?
 

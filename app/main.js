@@ -36,6 +36,7 @@ const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { pathToFileURL } = require('node:url');
 const { resolveStation, Watcher } = require('./watch');
+const { createPresence, activityFor } = require('./discord-presence');
 
 // A tapped alert should start the show without a second click.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
@@ -72,6 +73,8 @@ const UI_DEFAULTS = {
     layout: 'windows',          // 'windows': the radio and its own windows; 'one': one big window laid out like the station's site
     full: {},                   // the one window: which panels are showing ({ np, chat, tv, mid: the middle's arrangement, arr })
     ifaceServer: '',            // green threads server, if not the station's
+    discordMode: false,         // Discord mode: your Discord profile says what you're listening to (app/discord-presence.js)
+    discordHost: false,         // …and "Hosting on …" while the station is live (for the station's host)
     ifaceToken: '', ifaceTokenFor: ''   // the station's moderator token, and the server it is for (never sent to the pages)
 };
 const DEFAULTS = { stations: [], current: 0, alerts: true, openAtLogin: false, updates: true, seen: '', seenPing: '', toldTray: false, ui: {}, windows: {}, ifaceKey: '', studioSsh: '' };
@@ -1623,6 +1626,7 @@ handle('ui-set', (e, patch) => {
     if ('onTop' in patch) for (const w of allWindows()) { const id = idOf(w.webContents); if (prefs(id).onTop === undefined) w.setAlwaysOnTop(!!cfg.ui.onTop, 'floating'); }
     if ('off' in patch) for (const id of cfg.ui.off) { const w = elWins.get(id); if (w && !w.isDestroyed()) w.close(); }
     save(); refreshTray(); broadcastUi();
+    if ('discordMode' in patch || 'discordHost' in patch) showPresence();
     return uiInfo();
 });
 handle('update-cmd', (e, cmd) => { if (!updates) return null; if (cmd === 'install') updates.install(); else if (cmd === 'check') updates.check(); else if (cmd === 'page') updates.page(); return { ...updates.state }; });
@@ -1679,9 +1683,17 @@ on('ping', (e, p) => { if (who(e) === 'radio' && p && typeof p === 'object') ale
 on('page-status', (e, s) => {
     if (who(e) !== 'radio') return;
     pageState = s; refreshTray();
+    showPresence();
     if (win) win.setTitle((s.live ? '● ' : '') + ((station() && station().name) || 'On Air'));
     if (process.env.ONAIR_SMOKE) console.log('[page]', JSON.stringify(s));
 });
+
+/* ---------- Discord: your profile says what you're listening to, or hosting (Settings → Discord) ---------- */
+const presence = createPresence({ log: (m) => { if (process.env.ONAIR_SMOKE) console.log('[discord]', m); } });
+function showPresence() {
+    const s = pageState || {};
+    presence.set(activityFor(s, { mode: !!cfg.ui.discordMode, host: !!cfg.ui.discordHost }), s.discord && s.discord.appId);
+}
 
 /* ---------- the "stations" screen ---------- */
 function useStation(i) {
@@ -1754,7 +1766,7 @@ app.on('before-quit', (e) => {
     quitting = true; if (saveT) save();
 });
 app.on('window-all-closed', () => { /* stay in the tray */ });
-app.on('will-quit', () => { if (fwd) stopForward(); });
+app.on('will-quit', () => { if (fwd) stopForward(); presence.stop(); });
 
 app.whenReady().then(async () => {
     serveApp();

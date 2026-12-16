@@ -13,7 +13,7 @@
   "scripts": {
     "start": "electron .",
     "icons": "node make-icons.js",
-    "test": "node --test test/watch.test.js",
+    "test": "node --test test/watch.test.js test/discord-presence.test.js",
     "dist:win": "node sync-skins.js && electron-builder --win",
     "dist:linux": "node sync-skins.js && electron-builder --linux",
     "skins": "node sync-skins.js"
