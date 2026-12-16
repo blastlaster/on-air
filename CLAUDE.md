@@ -112,6 +112,7 @@ Defaults in brackets.
 | **Green threads** | Serve them for the Interface [yes]. |
 | **Extras** | Albums (archive.org identifiers or track URLs), links, a board URL, a YouTube channel — for `extras.json` (§5). |
 | **Remote DJs** | Anyone who should go live from elsewhere (name + their own password, set by them in the setup page). |
+| **Discord** (optional, §4.10) | Go-live posts: which channels (*webhook URLs typed into the setup page only*), and a style per channel. A bot (*token typed into the setup page only*): the chat channel to link, whose lines go back to Discord [the host's], `/request` [on], a listen-together voice channel [none], the call-in line's voice channels [none]. A Discord application id for Rich Presence (public, not a secret). |
 
 ---
 
@@ -399,6 +400,81 @@ engine). Format and fields: see [docs/desktop-app.md](docs/desktop-app.md#for-st
 If green threads should live somewhere other than the station PC, name it as
 `"board": { …, "interface": { "server": "https://…" } }`.
 
+### 4.10 Discord (optional)
+
+None of this is needed by the app except `station.discord` (§4.1). Every part
+is optional, off until configured, and must fail soft: if Discord is down, a
+token is wrong or a library is missing, the show runs on and the studio shows
+a quiet status line, never an error dialog. Use a **bot account** for
+everything automated; never ask for or use a person's own Discord token
+(self-bots are against Discord's rules). Webhook URLs and the bot token are
+secrets (§0); allow an environment-variable override for each. Use the
+library's own rate-limit handling; never retry in a tight loop.
+
+Build in this order; each step is useful on its own.
+
+1. **Go-live posts (webhooks, no library).** A list of channels: label,
+   webhook URL, style (`embed+role-ping` | `embed` | `one-line`), on/off
+   (toggled from the studio). When the show goes live, post to each with
+   `?wait=true` and keep the message id (in `data/`, so a restart mid-show
+   doesn't post twice). When it ends, `PATCH` the same message to "Ended ·
+   duration · peak listeners" instead of posting again. Retry a few times,
+   honour 429 `retry_after`, give up on 401/403/404. Only a real live show
+   counts: AutoDJ alone is not "live".
+2. **The bot: linked chat and `/request`.** Loaded only when a token is set
+   (discord.js; slash commands registered per server so changes show at
+   once; the Message Content intent is needed for the chat). Lines in the
+   linked channel join the station's chat as "name (Discord)"; station lines
+   go back through the bot (all of them, or only the host's), never echoing
+   Discord's own lines back and never pinging anyone
+   (`allowedMentions: { parse: [] }`). `/request song [note]` adds to a
+   Discord request list (a few waiting per person, the same song twice is a
+   vote, a 👍 button to vote, your own vote doesn't count); the studio
+   **Queues** or **Dismisses** each, and a queued one enters the normal
+   request queue (§4.4). Replies only the asker sees are ephemeral.
+3. **Rich Presence and listen together.** The app does Rich Presence itself
+   (its Discord mode) from `station.discord` (§4.1): the backend only
+   publishes the application id and links. Optionally the bot sits in a
+   "listen together" voice channel while people are there and plays the
+   station's listen URL (`@discordjs/voice` with DAVE support, which Discord
+   requires; ffmpeg turns the stream into Ogg Opus, so no Opus library). It
+   leaves a short while after the channel empties and restarts ffmpeg with
+   backoff.
+4. **The call-in line.** Callers use their ordinary Discord, through three
+   voice channels: a **waiting room** (joining it is calling in), **on air**,
+   and an optional **screening** room. Each Discord caller is a stand-in in
+   the same call queue as callers from the app (§4.5), named "name (Discord)",
+   so the studio's Screen / On air / back to queue / Drop all work unchanged;
+   `/call topic:` sets their topic. The bot moves people to match their state
+   (it needs Move Members, Connect and Speak), ends the call when someone
+   leaves the channels, and sends anyone who walks into the on-air or
+   screening room by themselves back to the waiting room. One bot can be in
+   only one voice channel per server, so it sits in the on-air room (not
+   deafened) while the lines are open and the show is live, and the host
+   screens from their own Discord.
+   - **Sound in:** the bot hears each on-air caller separately (decrypted per
+     person) and passes their Opus packets to the studio, which decodes them
+     (WebCodecs) into that caller's own mixer strip, resampled to the
+     studio's rate.
+   - **Sound out:** one return for the on-air room: the show minus every
+     Discord caller (they hear each other in Discord already, so nobody hears
+     themselves back). The studio encodes it to Opus in 20 ms frames and
+     sends it to the bot, which plays it with no gaps on silence and never
+     buffers more than ~200 ms.
+   - Closing the lines ends the Discord calls after a short grace (so a
+     studio reload doesn't), and the bot leaves; listen together in the same
+     server waits while the line is open. Optionally announce "📞 Now on air:
+     name" in the linked chat. Recording every call works for these callers
+     too (their voice, and what they heard).
+   - Discord doesn't officially document bots hearing voice. If that ever
+     stops working, the fallback is Discord's Social SDK (lobbies and voice,
+     native code), which only connects people running an app built with it.
+
+In the studio: a Discord panel with the connection status, the go-live
+channel toggles, the Rich Presence preview, the Discord request list, and the
+call-in line's state. Test against a private Discord server with a second
+account as the caller, never the station's public server.
+
 ---
 
 ## 5. The studio (host side)
@@ -460,6 +536,7 @@ The backend runs beside a live broadcast. Required:
 9. **Green threads** (§4.7) with the §7 guards, then unlock the app's Interface (type `interface` on the radio) and try posting, levels and checks.
 10. **Tests** for each endpoint and message type, and a "show-first" test that floods green threads while checking the engine stays responsive.
 11. Optional: **chat commands** (§4.3) and **the Hall** (§4.7b), the basics first, then the rest one row at a time.
+12. Optional: **Discord** (§4.10), in its own order.
 
 ### Testing against the app
 
