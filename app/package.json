@@ -13,7 +13,7 @@
   "scripts": {
     "start": "electron .",
     "icons": "node make-icons.js",
-    "test": "node --test test/watch.test.js test/discord-presence.test.js",
+    "test": "node --test test/watch.test.js test/discord-presence.test.js test/packaged-files.test.js",
     "dist:win": "node sync-skins.js && electron-builder --win",
     "dist:linux": "node sync-skins.js && electron-builder --linux",
     "skins": "node sync-skins.js"
@@ -28,6 +28,7 @@
       "userscripts.js",
       "board-preload.js",
       "updates.js",
+      "discord-presence.js",
       "ui/**",
       "icons/**"
     ],
