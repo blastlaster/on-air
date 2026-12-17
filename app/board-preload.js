@@ -403,12 +403,17 @@ if (/(^|\.)4chan(nel)?\.org$/i.test(location.hostname)) {
         if (is(s.nextSibling, 'oa-vocbox')) { s.nextSibling.remove(); a.textContent = 'Embed'; return; }
         const box = document.createElement('div');
         box.className = 'oa-vocbox';
-        box.style.cssText = 'display:flow-root;width:300px;max-width:100%;height:60px;margin:4px 0;';     // beside the post's picture, not under it
+        box.style.cssText = 'display:flow-root;width:300px;max-width:100%;margin:4px 0;';     // beside the post's picture, not under it
         const f = document.createElement('iframe');
         f.src = 'https://vocaroo.com/embed/' + encodeURIComponent(s.dataset.voc) + '?autoplay=0';
         f.allow = 'autoplay';
-        f.style.cssText = 'width:100%;height:100%;border:0;display:block;';
-        box.append(f);
+        f.style.cssText = 'width:100%;height:60px;border:0;display:block;';
+        // ⬇ Download: its MP3, saved where you pick.
+        const dl = document.createElement('a');
+        dl.href = 'javascript:;'; dl.textContent = '⬇ Download'; dl.title = 'Save this Vocaroo as an MP3';
+        dl.style.cssText = 'display:inline-block;margin-top:2px;font-size:smaller;';
+        dl.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); ipcRenderer.send('board-save-vocaroo', s.dataset.voc); });
+        box.append(f, dl);
         s.after(box);
         a.textContent = 'Remove';
     }, true);

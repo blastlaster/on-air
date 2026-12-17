@@ -1547,6 +1547,29 @@ async function saveImage(w, url, name, fetcher = net.fetch) {
     cfg.ui.imageDir = path.dirname(r.filePath); save();
     return path.basename(r.filePath);
 }
+/** ⬇ under a Vocaroo player: its MP3, saved where the listener picks. Vocaroo's files only come with its own Referer. */
+const vocMp3 = (id) => 'https://' + (id.length === 10 || (id.length === 12 && id[0] === '1') ? 'media1' : 'media') + '.vocaroo.com/mp3/' + id;
+async function saveVocaroo(w, id) {
+    id = String(id || '');
+    if (!/^[A-Za-z0-9]{6,16}$/.test(id)) throw new Error('Not a Vocaroo.');
+    const dir = cfg.ui.imageDir && fs.existsSync(cfg.ui.imageDir) ? cfg.ui.imageDir : app.getPath('downloads');
+    const r = await dialog.showSaveDialog(w, { title: 'Save the Vocaroo', defaultPath: path.join(dir, 'Vocaroo ' + id + '.mp3'), filters: [{ name: 'MP3', extensions: ['mp3'] }, { name: 'All files', extensions: ['*'] }] });
+    if (r.canceled || !r.filePath) return '';
+    const res = await net.fetch(vocMp3(id), { headers: { Referer: 'https://vocaroo.com/' }, signal: AbortSignal.timeout(120000) });
+    if (!res.ok) throw new Error('The Vocaroo is gone (' + res.status + ').');
+    fs.writeFileSync(r.filePath, Buffer.from(await res.arrayBuffer()));
+    cfg.ui.imageDir = path.dirname(r.filePath); save();
+    return path.basename(r.filePath);
+}
+handle('save-vocaroo', (e, id) => {
+    if (who(e) !== 'interface') throw new Error('Not allowed.');
+    return saveVocaroo(BrowserWindow.fromWebContents(e.sender), id);
+});
+ipcMain.on('board-save-vocaroo', (e, id) => {
+    if (!fromBoardView(e)) return;
+    const say = (m) => sendTo('board', 'toast', m);
+    saveVocaroo(boardHost || win, id).then((f) => f && say('Saved ' + f + '.'), (err) => say(err.message));
+});
 handle('save-image', (e, url, name) => {
     if (who(e) !== 'interface') throw new Error('Not allowed.');
     return saveImage(BrowserWindow.fromWebContents(e.sender), url, name);

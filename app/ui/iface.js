@@ -850,7 +850,8 @@
             const p = document.createElement('div');
             if (a.dataset.voc) {
                 p.className = 'if-vocbox';
-                p.innerHTML = '<iframe src="https://vocaroo.com/embed/' + encodeURIComponent(a.dataset.voc) + '?autoplay=0" allow="autoplay"></iframe>';
+                p.innerHTML = '<iframe src="https://vocaroo.com/embed/' + encodeURIComponent(a.dataset.voc) + '?autoplay=0" allow="autoplay"></iframe>' +
+                    '<a class="if-vocdl" data-voc-dl="' + esc(a.dataset.voc) + '" title="Save this Vocaroo as an MP3">⬇ Download</a>';
             } else {
             p.className = 'if-ytbox';
             p.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(a.dataset.yt) + '?autoplay=1&rel=0' + (+a.dataset.start ? '&start=' + (+a.dataset.start) : '') +
@@ -950,6 +951,7 @@
             const d = a.dataset;
             if (d.q) return jump(d.q);
             if (d.vocRec !== undefined) return recVocaroo(a);
+            if (d.vocDl) return app.saveVocaroo(d.vocDl).then((r) => r && UI.toast('Saved ' + r + '.'), (e) => UI.toast(String(e.message || e).replace(/^Error invoking remote method '[\w-]+': (Error: )?/, '')));
             if (d.quote !== undefined) { const ta = $('.if-reply textarea', box); if (ta && d.quote) { ta.value += (ta.value && !ta.value.endsWith('\n') ? '\n' : '') + '>>' + d.quote + '\n'; ta.focus(); } return; }
             if (d.full) {
                 const img = a.querySelector('img'), open = a.classList.toggle('big');
