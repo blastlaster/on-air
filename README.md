@@ -42,13 +42,15 @@ in, request songs, play the albums — and do things a web page can't.
 - **🗂️ Every part in its own window.** Chat, blug.dj/jej, Request, Playlist, Call in, Sign, Albums, Board, TV, Links, Settings. Move them, size them, roll them up to their title bar, tuck them into the radio, keep any of them on top. They remember where they were, and bringing the radio forward brings them all with it.
 - **🖥️ Or all in one window**, laid out like the station's site: Now Playing, the video and chat around a middle that holds [s4s], the Interface and blug.dj/jej — one of them, or two or three side by side (▦ picks the arrangement, ⤢ fills the middle with one, and one can sit under Now Playing).
 - **🕺 blug.dj/jej**, the station's pixel room: walk, dance and talk out of your character's mouth; hold and give any emoji or the station's own emotes; auras, glowsticks and unlockables; one **🎮 Games** menu (☆ your favourites) for duels, rock paper scissors, board games, hot potato, air hockey and **Super Nice Kart** races (public lobbies of up to 8, or practice on your own); and the host's Dodgeball, Burgertime, station kart race and the Radioman boss fight.
+- **🎬 FunpostTV movie nights** in blug.dj/jej: the host's movie on the big screen, in step for everyone (pauses and skips included). Watch it full screen with the chat floating over the picture, and switch between the movie's sound and the radio with its own volume.
 - **💬 Chat commands**: `/nick`, `/afk`, `/me`, `/np`, `/request`, `/who`, `/ignore`, `/roll` (check 'em), `/fortune` and `/help`.
 - **🎨 31 looks**, per window if you like: the FunpostFM classic plus Windows 95, XP, Mac OS, DOS, Commodore 64, Matrix, Amber, Game Boy, GeoCities, Synthwave, Y2K, Teletext, Netscape, Glitch, Chinese, Japanese, Starry, **TopKek**, **Comic Strip** (Comic Sans), **Papyrus**, **Sketchbook** (Cabin Sketch), **AIM** and **ICQ** — the last two with their own message sounds, an IM "ba-ding" and an "uh-oh" — and a see-through **HUD** that leaves only the words.
 - **🎃 Holiday looks**, like the board's one-day-a-year themes: **Spooky** on Halloween (with a dancing skeleton), party hats for **4chan's birthday** (Oct 1) and **[s4s]'s birthday** (Apr 1), snow for **Crimbus**, plus New Year, Valentine's and St Patrick's. The app dresses up by itself on the day; wear them any day you like.
 - **📞 Call the show** or leave a voicemail, right from the desktop.
 - **📀 Albums**: play them in the app or download them to a folder.
-- **📋 The board** as a real browser view — the captcha works, so you can post. The Interface's **green threads** are pinned on top of its index and catalog (hide one, or all). **🎨** by the name field opens an **oekaki** to draw your post's picture, like /i/'s. **Right-click** a picture to save it under the name it was posted with, or search for it. If 4chan blocks your connection's range, the window walks you through verifying your e-mail right there.
+- **📋 The board** as a real browser view — the captcha works, so you can post. The Interface's **green threads** are pinned on top of its index and catalog (hide one, or all). **🎨** by the name field opens an **oekaki** to draw your post's picture, like /i/'s. **Right-click** a picture to save it under the name it was posted with, or search for it. **Vocaroo** links get an [Embed] player with **⬇ Download** (save the MP3), and **🎤** records or uploads one straight into your post. If 4chan blocks your connection's range, the window walks you through verifying your e-mail right there.
 - **🧩 Userscripts** (Tampermonkey-style), with the station's picks one click away: the [s4s] interface, [Better] [s4s], [s4s] Enhancer, reply helper, Get Watcher, New [s4s] fortunes and [s4s] colored text.
+- **🎮 Discord mode** (off until you switch it on): your Discord profile shows what you're listening to, with **Tune in** and **Call in** buttons.
 - **🔄 Updates itself** from this repository's releases, and opens again on the new version.
 
 <table><tr>
@@ -129,6 +131,7 @@ release, and every installed app updates itself from it.
 - The app's pages are sandboxed; other sites open in your browser. Only the app's own pages may use the microphone, and only for calls and voicemail.
 - Your Interface level follows a private key the app makes for you; it's never shown or put in a link.
 - Board userscripts run only in the board's own view and can only reach the sites they declare.
+- Discord mode talks only to the Discord app on your own computer, and only while it's switched on.
 
 ## License
 
