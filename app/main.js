@@ -36,7 +36,7 @@ const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { pathToFileURL } = require('node:url');
 const { resolveStation, Watcher } = require('./watch');
-const { createPresence, activityFor } = require('./discord-presence');
+const { createPresence, activityFor, pipePath } = require('./discord-presence');
 
 // A tapped alert should start the show without a second click.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
@@ -1717,6 +1717,24 @@ function showPresence() {
     const s = pageState || {};
     presence.set(activityFor(s, { mode: !!cfg.ui.discordMode, host: !!cfg.ui.discordHost }), s.discord && s.discord.appId);
 }
+/** Is the Discord app open on this computer (one of its local pipes answers)? */
+function discordOpen() {
+    return new Promise((done) => {
+        let i = 0;
+        const next = () => {
+            if (i > 9) return done(false);
+            const s = require('node:net').createConnection(pipePath(i++));
+            s.once('connect', () => { s.destroy(); done(true); });
+            s.once('error', next);
+        };
+        next();
+    });
+}
+// Settings → Discord: whether the station has set it up, whether Discord is open here, and whether it's showing.
+handle('discord-status', async () => {
+    const s = pageState || {}, d = s.discord, p = presence.state();
+    return { station: s.station || '', setUp: !!(d && /^\d{15,25}$/.test(String(d.appId || ''))), discord: p.connected || await discordOpen(), showing: p.showing };
+});
 
 /* ---------- the "stations" screen ---------- */
 function useStation(i) {

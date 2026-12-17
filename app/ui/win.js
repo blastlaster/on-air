@@ -1019,7 +1019,7 @@ body, #background { background: ${p.bg} !important; color: ${p.text} !important;
                 '<label><input type="checkbox" data-ui="openAtLogin"> Start with the computer, quietly in the tray</label></section>' +
             '<section><h3>Discord</h3><label><input type="checkbox" data-ui="discordMode"> Discord mode: my Discord profile says what I’m listening to, with Tune in and Call in buttons</label>' +
                 '<label><input type="checkbox" data-ui="discordHost"> I host this station: say “Hosting on …” while it’s live</label>' +
-                '<p class="hint">Needs the Discord app open on this computer, and a station that has set up Discord.</p></section>' +
+                '<p class="hint">Needs the Discord app open on this computer, and a station that has set up Discord.</p><p class="hint dc-status"></p></section>' +
             '<section><h3>Album downloads</h3><p class="dl-dir"></p><div class="row"><button type="button" class="btn" data-dl="pick">Change folder…</button><button type="button" class="btn" data-dl="open">Open folder</button></div>' +
                 '<label><input type="checkbox" data-ui="askWhere"> Ask where to save each time</label>' +
                 '<label><input type="checkbox" data-ui="lossless"> Lossless (FLAC or WAV) when the album has it — much bigger</label></section>' +
@@ -1047,6 +1047,21 @@ body, #background { background: ${p.bg} !important; color: ${p.text} !important;
             if (document.activeElement !== sf.a) sf.a.value = i.studioSsh || '';
         }
         paint(UI.info); UI.onUi(paint);
+        // Settings → Discord: what's missing, if anything, and whether your profile shows it now.
+        const dcs = $('.dc-status', box);
+        const paintDiscord = async () => {
+            if (!dcs.isConnected || !app.discordStatus) return;
+            let d; try { d = await app.discordStatus(); } catch { return; }
+            const ui = UI.info.ui || {}, on = ui.discordMode || ui.discordHost;
+            const lines = [
+                d.setUp ? '✓ ' + esc(d.station || 'This station') + ' has set up Discord.' : '✕ ' + esc(d.station || 'This station') + ' hasn’t set up Discord yet (its host adds a Discord application id to the station’s settings).',
+                d.discord ? '✓ Discord is open on this computer.' : '✕ Discord isn’t open on this computer.'
+            ];
+            if (on && d.setUp && d.discord) lines.push(d.showing ? '● Showing on your profile now. Others see it; Discord doesn’t show you your own buttons.' : ui.discordMode ? 'Shows on your profile while the radio plays.' : 'Shows on your profile while the station is live.');
+            dcs.innerHTML = lines.join('<br>');
+        };
+        paintDiscord(); UI.onUi(() => setTimeout(paintDiscord, 300));
+        const dcT = setInterval(() => { if (!dcs.isConnected) return clearInterval(dcT); if (dcs.offsetParent) paintDiscord(); }, 5000);
         $('.me', box).n.value = core.name;
         // Your name colour, from the station's palette (the same one blug.dj/jej's Look offers).
         const nc = $('.name-colors', box);

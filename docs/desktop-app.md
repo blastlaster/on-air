@@ -389,7 +389,9 @@ not). Both are off until you switch them on.
 It needs the Discord desktop app running on the same computer (the app talks to
 it there, nothing else), and a station that has set up Discord (it publishes
 which Discord application to show as). Others see the buttons; Discord doesn't
-show you your own.
+show you your own. Under the switches, Settings says whether the station has set
+up Discord, whether Discord is open on this computer, and whether your profile
+is showing it right now.
 
 ## The tray
 

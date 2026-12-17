@@ -47,6 +47,7 @@ contextBridge.exposeInMainWorld('onairApp', {
     panelBig: (on) => ipcRenderer.send('panel-big', !!on),             // the one window: this panel takes the whole window (the oekaki)
     saveImage: (url, name) => ipcRenderer.invoke('save-image', url, name),
     saveVocaroo: (id) => ipcRenderer.invoke('save-vocaroo', id),     // ⬇ under a Vocaroo player: its MP3
+    discordStatus: () => ipcRenderer.invoke('discord-status'),    // Settings → Discord: station set up? Discord open? showing?
     imageMenu: (url, name) => ipcRenderer.send('image-menu', url, name),
     onToast: listen('toast'),
     scripts: {
