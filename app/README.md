@@ -61,6 +61,11 @@ get no preload.
 **The board** is a `WebContentsView` (partition `persist:board`) laid over the
 board window's slot; the page sends its bounds. An iframe can't load 4chan's
 captcha (third-party context); a view can.
+Because the view sits above the page, nothing in the page can draw over it: while
+a menu is open (`menuOpen` → `menu-open`, from common.js's bubble menus and one.js's
+▦ picker) or the TV is full screen, main captures the view, sends the picture to the
+board page (`board-still`, drawn as the slot's background) and hides the view until
+the cover is gone. A new menu that can reach over the board must call `app.menuOpen`.
 
 **The Interface** reads 4chan's read-only API and funposters.club through
 main (`get-json`, `iface-req`, which only reaches funposters.club and the

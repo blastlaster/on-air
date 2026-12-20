@@ -525,12 +525,27 @@ let boardNext = '';
    the board steps aside, and comes back where it was after. */
 let boardWant = null, boardHost = null;
 const boardCovers = new Set();
+let boardShown = false, boardSeq = 0, boardOnSeq = 0;
 function boardShow() {
     if (!boardView || boardBig) return;
-    const on = !!boardWant && !boardCovers.size;
-    boardView.setVisible(on);
-    if (on) boardView.setBounds(boardWant);
-    if (process.env.ONAIR_SMOKE) console.log('[board] shown', on, [...boardCovers].join(','));
+    const on = !!boardWant && !boardCovers.size, seq = ++boardSeq;
+    const apply = () => {
+        if (seq !== boardSeq || !boardView) return;
+        boardView.setVisible(on);
+        if (on) boardView.setBounds(boardWant);
+        if (on) boardOnSeq = seq;
+        if (on && boardShown === 'still') sendTo('board', 'board-still', '');
+        boardShown = on || (boardShown === 'still' ? 'still' : false);
+        if (process.env.ONAIR_SMOKE) console.log('[board] shown', on, [...boardCovers].join(','));
+    };
+    // Stepping aside for something drawn over it (a menu): a picture of it stays in its place, so it doesn't blink away.
+    if (!on && boardShown === true && boardCovers.size) {
+        return boardView.webContents.capturePage().then((img) => {
+            if (img.isEmpty() || boardOnSeq > seq) return;          // back already: no picture
+            sendTo('board', 'board-still', img.toDataURL()); boardShown = 'still';
+        }, () => {}).finally(apply);
+    }
+    apply();
 }
 function boardCover(w, why, on) {
     if (w !== boardHost) return;
@@ -1527,6 +1542,8 @@ on('green-changed', (e) => {
     if (boardView && !boardView.webContents.isDestroyed()) boardView.webContents.send('board-green-changed');
 });
 // The Interface's oekaki, in the one window: its panel takes the whole window while it's open.
+// A menu open over the page (📰 Pls Sticky, 💖 Donate…): the board in that window steps aside until it closes.
+on('menu-open', (e, open) => boardCover(BrowserWindow.fromWebContents(e.sender), 'menu' + e.sender.id, !!open));
 on('panel-big', (e, big) => { if (panelOf(e) === 'interface' && win && !win.isDestroyed()) win.webContents.send('panel-full', big ? 'interface' : ''); });
 handle('iface-next', (e) => { if (who(e) !== 'interface') return ''; const k = ifaceNext; ifaceNext = ''; return k; });
 

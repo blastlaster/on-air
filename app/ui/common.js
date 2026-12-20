@@ -267,9 +267,11 @@
         if (!m) return;
         if (m.__for) m.__for.setAttribute('aria-expanded', 'false');
         m.remove();
+        if (app && app.menuOpen) app.menuOpen(false);
     }
     function place(m, btn) {
             document.body.appendChild(m);
+            if (app && app.menuOpen) app.menuOpen(true);         // the board (a view over the page) steps aside for it
             btn.setAttribute('aria-expanded', 'true');
             // Under the button with its tail pointing up at it; above it when there's room only there;
             // beside it (the small radio window) when there's room for neither.
@@ -323,6 +325,7 @@
     document.addEventListener('mousedown', (e) => { if (!e.target.closest || !e.target.closest('.dn-menu, [data-dn], [data-ev]')) closeMenu(); }, true);
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
     window.addEventListener('resize', () => closeMenu());
+    window.addEventListener('blur', () => closeMenu());            // a click in another panel (or app) closes it too
 
     window.UI = {
         donate, events,

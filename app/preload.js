@@ -33,6 +33,8 @@ contextBridge.exposeInMainWorld('onairApp', {
     boardGoto: (url) => ipcRenderer.send('board-goto', url),
     vocaroo: () => ipcRenderer.invoke('vocaroo'),               // 🎤 record or upload one; its link, or '' if they closed it
     onBoardBlocked: listen('board-blocked'),
+    onBoardStill: listen('board-still'),                    // a picture of the board while a menu is over it ('' when it's back)
+    menuOpen: (open) => ipcRenderer.send('menu-open', !!open),   // a menu is open over the page: the board steps aside
     boardClip: (anyLink) => ipcRenderer.invoke('board-clip', !!anyLink),
     boardPosts: () => ipcRenderer.invoke('board-posts'),
     onBoardPosted: listen('board-posted'),

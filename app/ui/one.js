@@ -216,6 +216,7 @@
         }
         function pick(on) {
             picking = on;
+            if (app.menuOpen) app.menuOpen(on);            // a picture of the board holds its place meanwhile
             if (on) drawPick();
             $('.one-pick').hidden = !on;
             $('.one-win [data-w="pick"]').classList.toggle('on', on);

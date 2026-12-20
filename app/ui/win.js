@@ -765,6 +765,8 @@ body, #background { background: ${p.bg} !important; color: ${p.text} !important;
                 app.board('bounds', away || UI.me.rolled || !$('.sheet').hidden || !r.width ? null : { x: Math.round(r.left + dx), y: Math.round(r.top + dy), width: Math.round(r.width), height: Math.round(r.height) });
             };
             new ResizeObserver(place).observe(slot);
+            // While a menu is open over the window the view steps aside, and a picture of it holds its place.
+            if (app.onBoardStill) app.onBoardStill((url) => { slot.style.background = url ? 'center / 100% 100% no-repeat url("' + url + '")' : ''; });
             window.addEventListener('panel-moved', place);          // the one window moved its panels about
             new MutationObserver(place).observe($('.sheet'), { attributes: true, attributeFilter: ['hidden'] });
             app.onWin(() => setTimeout(place, 50));
